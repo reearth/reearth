@@ -56,7 +56,7 @@ func (s Server) ImportProject(ctx context.Context, req ImportProjectRequestObjec
 	if s.importer == nil {
 		return nil, unsupported("this server imports through signed upload URLs: use POST /workspaces/{workspaceId}/projects/import-url")
 	}
-	wid, err := writableWorkspace(ctx, req.WorkspaceId)
+	wid, err := writableWorkspace(ctx, req.WorkspaceIdOrAlias)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +82,7 @@ func (s Server) ImportProjectUploadUrl(ctx context.Context, req ImportProjectUpl
 	if s.urlImporter == nil {
 		return nil, unsupported("this server imports through chunked upload: use POST /workspaces/{workspaceId}/projects/import")
 	}
-	wid, err := writableWorkspace(ctx, req.WorkspaceId)
+	wid, err := writableWorkspace(ctx, req.WorkspaceIdOrAlias)
 	if err != nil {
 		return nil, err
 	}

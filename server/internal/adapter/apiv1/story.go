@@ -15,7 +15,7 @@ import (
 // clients for its ID.
 func (s Server) PublishStory(ctx context.Context, req PublishStoryRequestObject) (PublishStoryResponseObject, error) {
 	uc, op := usecases(ctx)
-	pid, err := resolveProject(ctx, req.ProjectId, req.Params.Workspace)
+	pid, err := resolveProject(ctx, req.ProjectIdOrAlias, req.Params.Workspace)
 	if err != nil {
 		return nil, err
 	}

@@ -18,7 +18,7 @@ func (s Server) ExportProject(ctx context.Context, req ExportProjectRequestObjec
 		return nil, errors.New("api v1: no file storage for exports")
 	}
 	uc, op := usecases(ctx)
-	pid, err := resolveProject(ctx, req.ProjectId, req.Params.Workspace)
+	pid, err := resolveProject(ctx, req.ProjectIdOrAlias, req.Params.Workspace)
 	if err != nil {
 		return nil, err
 	}

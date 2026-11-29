@@ -17,7 +17,7 @@ import (
 
 func (Server) ListPlugins(ctx context.Context, req ListPluginsRequestObject) (ListPluginsResponseObject, error) {
 	uc, op := usecases(ctx)
-	sc, err := projectScene(ctx, uc, req.ProjectId, req.Params.Workspace)
+	sc, err := projectScene(ctx, uc, req.ProjectIdOrAlias, req.Params.Workspace)
 	if err != nil {
 		return nil, err
 	}
@@ -37,7 +37,7 @@ func (Server) ListPlugins(ctx context.Context, req ListPluginsRequestObject) (Li
 
 func (Server) UploadPlugin(ctx context.Context, req UploadPluginRequestObject) (UploadPluginResponseObject, error) {
 	uc, op := usecases(ctx)
-	sc, err := projectScene(ctx, uc, req.ProjectId, req.Params.Workspace)
+	sc, err := projectScene(ctx, uc, req.ProjectIdOrAlias, req.Params.Workspace)
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +69,7 @@ func (Server) UploadPlugin(ctx context.Context, req UploadPluginRequestObject) (
 
 func (Server) UninstallPlugin(ctx context.Context, req UninstallPluginRequestObject) (UninstallPluginResponseObject, error) {
 	uc, op := usecases(ctx)
-	sc, err := projectScene(ctx, uc, req.ProjectId, req.Params.Workspace)
+	sc, err := projectScene(ctx, uc, req.ProjectIdOrAlias, req.Params.Workspace)
 	if err != nil {
 		return nil, err
 	}

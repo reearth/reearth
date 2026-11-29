@@ -27,7 +27,7 @@ const (
 
 func (Server) ListProjects(ctx context.Context, req ListProjectsRequestObject) (ListProjectsResponseObject, error) {
 	uc, op := usecases(ctx)
-	wid, err := resolveWorkspace(ctx, req.WorkspaceId)
+	wid, err := resolveWorkspace(ctx, req.WorkspaceIdOrAlias)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +95,7 @@ func (Server) ListProjects(ctx context.Context, req ListProjectsRequestObject) (
 // same set the web app creates, so the project opens in the editor as usual.
 func (Server) CreateProject(ctx context.Context, req CreateProjectRequestObject) (CreateProjectResponseObject, error) {
 	uc, op := usecases(ctx)
-	wid, err := resolveWorkspace(ctx, req.WorkspaceId)
+	wid, err := resolveWorkspace(ctx, req.WorkspaceIdOrAlias)
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +167,7 @@ func createSceneAndStory(ctx context.Context, uc *interfaces.Container, pid id.P
 
 func (Server) GetProject(ctx context.Context, req GetProjectRequestObject) (GetProjectResponseObject, error) {
 	uc, _ := usecases(ctx)
-	pid, err := resolveProject(ctx, req.ProjectId, req.Params.Workspace)
+	pid, err := resolveProject(ctx, req.ProjectIdOrAlias, req.Params.Workspace)
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +184,7 @@ func (Server) GetProject(ctx context.Context, req GetProjectRequestObject) (GetP
 
 func (Server) UpdateProject(ctx context.Context, req UpdateProjectRequestObject) (UpdateProjectResponseObject, error) {
 	uc, op := usecases(ctx)
-	pid, err := resolveProject(ctx, req.ProjectId, req.Params.Workspace)
+	pid, err := resolveProject(ctx, req.ProjectIdOrAlias, req.Params.Workspace)
 	if err != nil {
 		return nil, err
 	}
@@ -222,7 +222,7 @@ func (Server) UpdateProject(ctx context.Context, req UpdateProjectRequestObject)
 // mistaken call can never destroy a project.
 func (Server) DeleteProject(ctx context.Context, req DeleteProjectRequestObject) (DeleteProjectResponseObject, error) {
 	uc, op := usecases(ctx)
-	pid, err := resolveProject(ctx, req.ProjectId, req.Params.Workspace)
+	pid, err := resolveProject(ctx, req.ProjectIdOrAlias, req.Params.Workspace)
 	if err != nil {
 		return nil, err
 	}
@@ -259,7 +259,7 @@ func (Server) DeleteProject(ctx context.Context, req DeleteProjectRequestObject)
 // the trash is returned unchanged, so retrying is safe.
 func (Server) RestoreProject(ctx context.Context, req RestoreProjectRequestObject) (RestoreProjectResponseObject, error) {
 	uc, op := usecases(ctx)
-	pid, err := resolveProject(ctx, req.ProjectId, req.Params.Workspace)
+	pid, err := resolveProject(ctx, req.ProjectIdOrAlias, req.Params.Workspace)
 	if err != nil {
 		return nil, err
 	}
@@ -290,7 +290,7 @@ func (Server) RestoreProject(ctx context.Context, req RestoreProjectRequestObjec
 // project's current state, so publishing again updates the published site.
 func (s Server) PublishProject(ctx context.Context, req PublishProjectRequestObject) (PublishProjectResponseObject, error) {
 	uc, op := usecases(ctx)
-	pid, err := resolveProject(ctx, req.ProjectId, req.Params.Workspace)
+	pid, err := resolveProject(ctx, req.ProjectIdOrAlias, req.Params.Workspace)
 	if err != nil {
 		return nil, err
 	}
