@@ -339,8 +339,6 @@ func publishedURL(hostPattern, alias string) *string {
 
 const webVisualizerCesium = visualizer.Visualizer("CESIUM")
 
-// fetchProject returns the project, or a not found error when it does not
-// exist or the user cannot read its workspace.
 func resolveProject(ctx context.Context, raw string, workspace *string) (id.ProjectID, error) {
 	if pid, err := id.ProjectIDFrom(raw); err == nil {
 		return pid, nil
@@ -375,6 +373,8 @@ func isProjectNotFound(err error) bool {
 		apperr.Classify(err) == apperr.ClassNotFound
 }
 
+// fetchProject returns the project, or a not found error when it does not
+// exist or the user cannot read its workspace.
 func fetchProject(ctx context.Context, uc *interfaces.Container, pid id.ProjectID) (*project.Project, error) {
 	_, op := usecases(ctx)
 	res, err := uc.Project.Fetch(ctx, []id.ProjectID{pid}, op)
