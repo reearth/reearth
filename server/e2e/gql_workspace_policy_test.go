@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"fmt"
+	"net/http"
 	"testing"
 )
 
@@ -90,7 +91,7 @@ func TestWorkspacePolicyCheckPermissions(t *testing.T) {
 		}`, wId1),
 	})
 
-	res.Path("$.errors[0].message").IsString()
+	res.Path("$.errors[0].message").IsEqual("operation denied")
 	res.Path("$.data.workspacePolicyCheck").IsNull()
 
 	res = Request(e, uId2.String(), GraphQLRequest{
@@ -102,6 +103,24 @@ func TestWorkspacePolicyCheckPermissions(t *testing.T) {
 		}`, wId1),
 	})
 
-	res.Path("$.errors[0].message").IsString()
+	res.Path("$.errors[0].message").IsEqual("operation denied")
+	res.Path("$.data.workspacePolicyCheck").IsNull()
+
+	res = e.POST("/api/graphql").
+		WithHeader("Origin", "https://example.com").
+		WithHeader("Content-Type", "application/json").
+		WithJSON(GraphQLRequest{
+			Query: fmt.Sprintf(`query {
+			workspacePolicyCheck(input: {workspaceId: "%s"}) {
+				workspaceId
+				enableToCreatePrivateProject
+			}
+		}`, wId1),
+		}).
+		Expect().
+		Status(http.StatusOK).
+		JSON()
+
+	res.Path("$.errors[0].message").IsEqual("operation denied")
 	res.Path("$.data.workspacePolicyCheck").IsNull()
 }
