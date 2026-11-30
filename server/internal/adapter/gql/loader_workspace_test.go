@@ -14,10 +14,12 @@ import (
 	"go.uber.org/mock/gomock"
 )
 
+func contextWithAcOperator(op *accountsWorkspace.Operator) context.Context {
+	return adapter.AttachOperator(context.Background(), &usecase.Operator{AcOperator: op})
+}
+
 func contextWithReadableWorkspaces(ids ...accountsID.WorkspaceID) context.Context {
-	return adapter.AttachOperator(context.Background(), &usecase.Operator{
-		AcOperator: &accountsWorkspace.Operator{ReadableWorkspaces: ids},
-	})
+	return contextWithAcOperator(&accountsWorkspace.Operator{ReadableWorkspaces: ids})
 }
 
 // TestWorkspaceLoader_Fetch_BatchesWithClient verifies that Fetch makes a single
@@ -112,6 +114,30 @@ func TestWorkspaceLoader_Fetch_ReturnsOnlyReadableWorkspacesWithClient(t *testin
 			t.Errorf("expected the caller's workspace %s at index 1, got %v", ids[1], workspaces[1])
 		}
 	})
+
+	roles := []struct {
+		name     string
+		operator *accountsWorkspace.Operator
+	}{
+		{"reader", &accountsWorkspace.Operator{ReadableWorkspaces: accountsID.WorkspaceIDList{memberWID}}},
+		{"writer", &accountsWorkspace.Operator{WritableWorkspaces: accountsID.WorkspaceIDList{memberWID}}},
+		{"maintainer", &accountsWorkspace.Operator{MaintainableWorkspaces: accountsID.WorkspaceIDList{memberWID}}},
+		{"owner", &accountsWorkspace.Operator{OwningWorkspaces: accountsID.WorkspaceIDList{memberWID}}},
+	}
+	for _, tc := range roles {
+		t.Run(tc.name+" gets their workspace", func(t *testing.T) {
+			workspaces, errs := loader.Fetch(contextWithAcOperator(tc.operator), ids)
+			if len(errs) > 0 {
+				t.Fatalf("unexpected errors: %v", errs)
+			}
+			if workspaces[0] != nil {
+				t.Errorf("expected nil for a workspace the caller is not a member of, got %s", workspaces[0].ID)
+			}
+			if workspaces[1] == nil || workspaces[1].ID != ids[1] {
+				t.Errorf("expected the %s's workspace %s at index 1, got %v", tc.name, ids[1], workspaces[1])
+			}
+		})
+	}
 
 	t.Run("no operator gets no workspaces", func(t *testing.T) {
 		workspaces, errs := loader.Fetch(context.Background(), ids)
