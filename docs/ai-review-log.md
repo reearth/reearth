@@ -169,6 +169,41 @@ Fix for review finding H1. After every edit, the Interface tab rebuilds the whol
 ### Tests added
 - convert.test.tsx (3 tests): quoted/nested operator characters round-trip unchanged, a quoted operator inside a simple value still parses, and `startsWith` args split only on the top-level comma.
 
+## 2026-10-09 — REST API v1 project create (server/internal/adapter/apiv1/project.go)
+
+### Findings & Fixes
+1. **API-created projects could not be imported again after an export** (server/internal/adapter/apiv1/project.go)
+   - Bug: `POST /api/v1/workspaces/{id}/projects` stored the visualizer as `visualizer.VisualizerCesium` ("cesium"), while GraphQL passes its enum value through and the web app's projects store "CESIUM". Export writes the stored value as is, and import parses it into the GraphQL enum, which rejects "cesium", so importing the export of an API-created project always failed with "project data parse error".
+   - Fix: the API stores "CESIUM", as the web app does. Projects stored as "cesium" by other paths (the internal API, older imports) have the same export problem; that is left for a separate fix.
+2. **A reader got 400 instead of 403 when importing** (server/internal/adapter/apiv1/import.go)
+   - Bug: the shared chunked upload answers every failure to start an import, including a missing write permission, with 400.
+   - Fix: the import endpoint checks write access to the workspace first and answers 403.
+
+### Tests added
+- server/e2e/api_v1_project_test.go: `TestAPIV1ImportProject` exports a project, imports the zip back, polls until SUCCESS and compares the copy; it also covers an unstarted upload, missing fields, an unsafe file ID and a reader (403)
+
+---
+
+## 2026-11-02 — PR #2504 review comments: add-layer creators (web/src/app/features/Editor/Map/DataSourceLayerCreator/**, reearth-ui Switcher/TextInput)
+
+### Findings & Fixes
+1. **Google Photorealistic preset broke non-EE deployments** (DataSourceLayerCreator/index.tsx)
+   - Bug: the preset always set `provider: "reearth"`; on OSS without a Re:Earth tiles provider the layer resolved to no URL and never loaded.
+   - Fix: restored the old default — `reearth` on EE, `cesium-ion` otherwise.
+2. **Asset pagination stopped after drag-over or upload** (AssetLayerCreator/UploadDropzone.tsx)
+   - Bug: the drop zone replaced (unmounted) the asset browser; `useLoadMore` binds its scroll/resize listeners only when `data` changes, so the remounted scroll container had none.
+   - Fix: the browser stays mounted and is hidden with `visibility` (not `display: none`, which would zero its height and make `useLoadMore` fetch every page); the drop zone is overlaid on top.
+3. **Bare GeoJSON geometries added as empty layers** (ValueLayerCreator/utils.ts, hooks.ts)
+   - Bug: validation accepted a top-level geometry, but the core loader reads only Feature/FeatureCollection, so `{"type":"Point",…}` produced zero features.
+   - Fix: `toLoadableGeoJson` wraps a bare geometry in a Feature before submission.
+4. **Plain `.json` URLs judged by extension rather than content** (UrlLayerCreator/utils.ts)
+   - Bug: `/orbits.json` with CZML selected was rejected as GeoJSON; `/mytileset.json` was detected as 3D Tiles (suffix match); a 3D Tiles response with `"asset"` only nested (e.g. `{"metadata":{"asset":{}}}`) passed.
+   - Fix: a plain `.json` defers to response validation for any JSON format; `tileset.json` matches the last path segment only; complete responses are parsed and checked against the selected format's top-level structure (GeoJSON Feature/FeatureCollection, CZML document packet, 3D Tiles `asset`/`geometricError`/`root`).
+5. **Accessibility** (Switcher, TextInput, UrlLayerCreator)
+   - Switcher was not focusable or keyboard-operable — added `tabIndex`, Space/Enter toggling and a focus ring. TextInput's error state was colour-only — it now sets `aria-invalid` and accepts `ariaDescribedby`, which the URL creator links to its error text. The URL creator's checking overlay is anchored to its body (`position: relative`) so it no longer covers the modal actions.
+
+### Tests added
+- None this round (verified URL rules with an ad-hoc vitest run; existing Switcher/TextInput tests pass).
 ## 2026-11-02 — REST API v1 create silently made private projects public (server/internal/usecase/interactor/project.go)
 
 ### Findings & Fixes
@@ -207,3 +242,92 @@ Fix for review finding H1. After every edit, the Interface tab rebuilds the whol
 
 ### Tests added
 - server/e2e/api_v1_project_test.go: `TestAPIV1DeleteProject` checks a reader gets 403 on a project in the trash; `TestAPIV1UpdateProject` checks `{}` and a missing body are 400.
+
+## 2026-11-07 — CMS layer creator review fixes, PR #2519 (web/src/app/features/Editor/Map/DataSourceLayerCreator, web/src/services/api/cms)
+
+### Findings & Fixes
+1. **A model check could add or blame the wrong model** (AssetLayerCreator/hooks.ts)
+   - Bug: selecting another model (e.g. with the keyboard) while one was being checked let the first check finish and add that model, or show its error against the new selection. Layer names entered for one MVT/WMS asset were also kept for the next selected asset.
+   - Fix: changing the selection or the project cancels the running check and resets the layer names.
+2. **The Visualizer tab fetched CMS assets** (AssetLayerCreator/hooks.ts, useCmsAssets.ts)
+   - Bug: with a CMS project picked, the Visualizer tab still queried that project's assets, so a failure showed an unrelated error.
+   - Fix: `useCmsAssets` takes `skip`, set off the CMS tabs; the project filter is kept.
+3. **Only the first 100 CMS projects were listed** (services/api/cms/useCMSQueries.ts)
+   - Bug: `useCMSProjects` fetched one page, so the project filter and the all-projects view left out every project after it.
+   - Fix: the following pages are fetched in turn until `totalCount`; `loading` stays true until then.
+4. **A project that failed once stayed missing** (services/api/cms/useCMSQueries.ts)
+   - Bug: in the all-projects view a project whose first page failed was dropped, and the cached result was reused on return, so a transient failure hid it for the modal's lifetime.
+   - Fix: failed projects are tracked and retried when the view is used again, keeping the loaded ones.
+5. **Asset format missed with a query or fragment** (AssetLayerCreator/utils.ts)
+   - Bug: `formatOf` read the extension of the whole URL, so `roads.geojson?token=…` was hidden.
+   - Fix: it reads the URL's pathname.
+6. **CMS 3D Tiles were added as GeoJSON or hidden** (AssetLayerCreator/utils.ts)
+   - Bug: a `tileset.json` with CMS's 3D Tiles preview type went by its `.json` extension (GeoJSON); an extracted 3D Tiles archive was left out.
+   - Fix: `cmsAssetLayer` maps the preview type to `3dtiles`, using the archive's extracted `tileset.json`; 3D Tiles is in the CMS Assets format filter.
+7. **"Copied" shown when the copy failed** (AssetLayerCreator/index.tsx)
+   - Bug: the success banner showed before `clipboard.writeText` settled, also when it was denied.
+   - Fix: the write is awaited and a failure shows an error.
+8. **Deleting a layer name could move focus to the next one's delete button** (LayerNameInputs.tsx)
+   - Bug: rows were keyed by index, so after a delete the focused button belonged to the next name.
+   - Fix: rows are keyed by the (unique) name.
+9. **Japanese layer-name placeholder lost** (i18n/translations/ja.yml) — restored `レイヤー名`.
+10. **checkModelGeoJson tests failed in CI** (AssetLayerCreator/utils.test.ts)
+    - Bug: the tests built a real `Response`, which fails in CI where jsdom's ReadableStream isn't undici's.
+    - Fix: fetch resolves to a plain object with what the check reads.
+
+Not changed: de-duplicating CMS pages that shift when an asset is added between page loads (the reviewer rated it a poor tradeoff).
+
+### Tests added
+- useCMSQueries.test.ts: loadMore across projects, retrying a failed project, paging the project list.
+- AssetLayerCreator/utils.test.ts: CMS 3D Tiles, `formatOf` with a query/fragment.
+- e2e/tests/layer/cmsLayerCreator.spec.ts: setup moved to `beforeAll`; MVT and WMS submissions checked against the saved layer config.
+## 2026-11-04 — REST API v1 restore permission (server/internal/adapter/apiv1/project.go)
+
+### Findings & Fixes
+1. **A reader could "restore" a live project** (server/internal/adapter/apiv1/project.go)
+   - Bug: `POST /api/v1/projects/{id}/restore` only checked write access inside `Project.Update`, which is skipped when the project is not in the trash, so a workspace reader got 200 for a live project but 403 for a trashed one.
+   - Fix: the handler checks write access before the no-op, as `DeleteProject` does. Also moved `fetchProject`'s doc comment back onto `fetchProject`; a merge had left it on `RestoreProject`.
+
+### Tests added
+- server/e2e/api_v1_project_test.go: `TestAPIV1RestoreProject` checks a reader gets 403 on a project that is not in the trash.
+
+## 2026-11-04 — REST API v1 import with a non-multipart body (server/internal/adapter/apiv1/errors.go)
+
+### Findings & Fixes
+1. **A non-multipart import request returned 500** (server/internal/adapter/apiv1/errors.go)
+   - Bug: the generated wrapper for `POST /api/v1/workspaces/{id}/projects/import` calls `MultipartReader()` before the handler and returns its error as is. `http.ErrNotMultipart` and `http.ErrMissingBoundary` were not mapped, so a JSON or empty body got 500 "internal" and an ERROR log, and the handler's own body check never ran.
+   - Fix: both errors are answered with 400 `invalid_input`.
+
+### Tests added
+- server/e2e/api_v1_project_test.go: `TestAPIV1ImportProject` checks a JSON body and an empty body are 400.
+
+## 2026-11-06 — REST API v1 export left its zip behind on a failed read (server/internal/adapter/apiv1/export.go)
+
+### Findings & Fixes
+1. **Export zip left in storage when reading it back failed** (server/internal/adapter/apiv1/export.go)
+   - Bug: `GET /api/v1/projects/{id}/export` writes the zip to export storage, then reads it back to stream it. The zip was only removed when the response finished, so if the read failed the handler returned the error and the zip stayed in storage. Raised by ZTongci on #2488.
+   - Fix: `openExport` removes the stored zip when it cannot be read; both removal paths share `removeExport`.
+
+### Tests added
+- server/internal/adapter/apiv1/export_test.go: `TestOpenExport` checks the zip is removed after a failed read, and only after the response is closed on success.
+
+## 2026-11-09 — Reselecting removed member search results
+
+### Findings & Fixes
+1. **A removed user could stay absent when the normalized search was unchanged** (web/src/app/features/Dashboard/ContentsContainer/Members/AddMemberModal.tsx)
+   - Bug: selected results were populated only when the returned user changed. Editing whitespace around the same alias could leave the query and cached user unchanged after removal.
+   - Fix: removing the current search result clears the input and debounced search. Result selection also reacts to search/loading/error changes and ignores blank or incomplete lookups, so a cached user can be selected again after retyping without being immediately restored on removal.
+
+### Validation
+- Reviewed the removal, skipped-query/cache, and repeated-search state transitions; automated tests were not run for this follow-up.
+
+## 2026-11-16 — Scene atmosphere settings never reached the renderer (web/src/app/utils/convert-object.ts)
+
+### Findings & Fixes
+1. **Three atmosphere settings were written under keys `@reearth/core` does not read** (web/src/app/utils/convert-object.ts)
+   - Bug: `sceneProperty2ViewerPropertyMapping` wrote `globe.atmosphere.intensity`, `sky.atmosphere.show` and `sky.atmosphere.lightIntensity`, while core reads `globe.atmosphere.lightIntensity`, `sky.skyAtmosphere.show` and `sky.skyAtmosphere.lightIntensity`. Globe Light Intensity, Sky Atmosphere Enable and Sky Atmosphere Light Intensity therefore had no effect, and the sky atmosphere stayed on because core defaults `show` to true. The Editor and Published pages share this mapping.
+   - Fix: the three mapping targets now use the keys core reads.
+
+### Validation
+- Checked the keys against `GlobeAtmosphereProperty` and `SkyProperty` in `@reearth/core` 0.0.7-alpha.81.
+- Playwright against the dev server: the viewerProperty passed to core now holds `globe.atmosphere.lightIntensity` and `sky.skyAtmosphere.{show,lightIntensity}`; switching Sky Atmosphere Enable off sets `show` to false and removes the atmosphere halo from the globe. The setting was switched back afterwards.
