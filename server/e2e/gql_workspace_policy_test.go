@@ -69,7 +69,30 @@ func TestWorkspacePolicyCheckPermissions(t *testing.T) {
 	res.Path("$.data.workspacePolicyCheck.enableToCreatePrivateProject").IsBoolean()
 	res.Path("$.data.workspacePolicyCheck.enableToCreatePrivateProject").IsEqual(true)
 
-	// Test with different user (should still work if they have access to the workspace)
+	res = Request(e, uId3.String(), GraphQLRequest{
+		Query: fmt.Sprintf(`query {
+			workspacePolicyCheck(input: {workspaceId: "%s"}) {
+				workspaceId
+				enableToCreatePrivateProject
+			}
+		}`, wId2),
+	})
+
+	res.Path("$.data.workspacePolicyCheck.workspaceId").IsEqual(wId2.String())
+	res.Path("$.data.workspacePolicyCheck.enableToCreatePrivateProject").IsBoolean()
+
+	res = Request(e, uId3.String(), GraphQLRequest{
+		Query: fmt.Sprintf(`query {
+			workspacePolicyCheck(input: {workspaceId: "%s"}) {
+				workspaceId
+				enableToCreatePrivateProject
+			}
+		}`, wId1),
+	})
+
+	res.Path("$.errors[0].message").IsString()
+	res.Path("$.data.workspacePolicyCheck").IsNull()
+
 	res = Request(e, uId2.String(), GraphQLRequest{
 		Query: fmt.Sprintf(`query {
 			workspacePolicyCheck(input: {workspaceId: "%s"}) {
@@ -79,7 +102,6 @@ func TestWorkspacePolicyCheckPermissions(t *testing.T) {
 		}`, wId1),
 	})
 
-	res.Path("$.data.workspacePolicyCheck.workspaceId").IsEqual(wId1.String())
-	res.Path("$.data.workspacePolicyCheck.enableToCreatePrivateProject").IsBoolean()
-	res.Path("$.data.workspacePolicyCheck.enableToCreatePrivateProject").IsEqual(true)
+	res.Path("$.errors[0].message").IsString()
+	res.Path("$.data.workspacePolicyCheck").IsNull()
 }
