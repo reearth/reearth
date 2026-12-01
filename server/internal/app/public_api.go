@@ -67,9 +67,6 @@ func initPublicAPIEcho(ctx context.Context, cfg *ServerConfig, otelServiceName o
 		})
 	}
 
-	// Only /api/v1: the load balancer routes nothing else here, and Cloud Run
-	// checks the service by its port, so /api/ping and /api/health would only
-	// add an unauthenticated (and, for health, expensive) endpoint.
 	v1 := e.Group("/api/v1", privateCache)
 	if cfg.Config.UseMockAuth() {
 		v1.Use(attachOpMiddlewareMockUser(cfg))
