@@ -19,6 +19,10 @@ const PLUGIN_ZIP = path.join(
   "../fixtures/plugins/reearth-api-test.zip"
 );
 
+const MODAL_IFRAME_SELECTOR = ".zushi-modal-surface-container iframe";
+
+const POPUP_IFRAME_SELECTOR = ".zushi-popup-surface-container iframe";
+
 const SHARED_STATE_PATH = path.join(__dirname, "../.auth/plugin-project.json");
 
 export type ProjectIds = {
@@ -88,7 +92,7 @@ export class PluginFixturePage {
 
   /** The iframe of the plugin popup surface (reearth.popup.show). */
   get popupIframe(): FrameLocator {
-    return this.ui.frameLocator(".zushi-popup-surface-container iframe");
+    return this.ui.frameLocator(POPUP_IFRAME_SELECTOR);
   }
 
   /**
@@ -97,7 +101,7 @@ export class PluginFixturePage {
    * surface itself is hidden.
    */
   get popupFrameElement(): Locator {
-    return this.ui.locator(".zushi-popup-surface-container iframe");
+    return this.ui.locator(POPUP_IFRAME_SELECTOR);
   }
 
   /** The element in the popup content that shows the last message it received. */
@@ -115,6 +119,51 @@ export class PluginFixturePage {
     return Number(
       await this.iframe.locator("#popup-closed-count").textContent()
     );
+  }
+
+  /** The iframe of the plugin modal surface (reearth.modal.show). */
+  get modalIframe(): FrameLocator {
+    return this.ui.frameLocator(MODAL_IFRAME_SELECTOR);
+  }
+
+  /**
+   * The modal surface iframe element on the host page (not its content).
+   * Closing a modal clears the content, so assert on this to know the
+   * surface itself is hidden.
+   */
+  get modalFrameElement(): Locator {
+    return this.ui.locator(MODAL_IFRAME_SELECTOR);
+  }
+
+  /**
+   * Clicks a button in the plugin widget iframe with dispatchEvent.
+   * A real click can be blocked by the modal background covering the widget.
+   */
+  async clickWidgetButton(name: string): Promise<void> {
+    await this.iframe.getByRole("button", { name }).dispatchEvent("click");
+  }
+
+  /** How many modal close events the plugin has received (shown by the widget). */
+  async modalClosedCount(): Promise<number> {
+    return Number(
+      await this.iframe.locator("#modal-closed-count").textContent()
+    );
+  }
+
+  /**
+   * Clicks the modal background near its top-left corner, away from the
+   * modal in the middle. The background fills the visualizer area, which is
+   * the parent of the modal surface container.
+   */
+  async clickModalBackground(): Promise<void> {
+    const area = await this.ui
+      .locator(".zushi-modal-surface-container")
+      .locator("..")
+      .boundingBox();
+    if (!area) {
+      throw new Error("[PluginFixture] modal background area not found");
+    }
+    await this.ui.mouse.click(area.x + 10, area.y + 10);
   }
 
   /**
