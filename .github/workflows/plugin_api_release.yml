@@ -44,7 +44,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           # Trusted Publishing requires Node >=22.14 and npm >=11.5.1
-          node-version: "24.22.1"
+          node-version: "24.22.3"
           registry-url: "https://registry.npmjs.org"
 
       - name: Verify input version matches package.json version
