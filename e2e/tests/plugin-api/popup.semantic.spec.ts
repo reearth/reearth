@@ -43,6 +43,13 @@ test.describe("Popup Plugin API — semantic (webkit)", () => {
 
   const clickPlugin = (name: string) =>
     pluginFixture.clickPopupWidgetButton(name);
+  // Every open ends with one close event, so count the opens and let
+  // afterEach wait for the same number of close events.
+  let openedCount = 0;
+  const showPopup = async () => {
+    openedCount++;
+    await clickPlugin("Popup Show");
+  };
   const popupInner = () =>
     pluginFixture.popupIframe.getByRole("button", { name: "Popup Inner" });
   // Closing clears the popup content, so also assert the surface is hidden.
@@ -78,6 +85,9 @@ test.describe("Popup Plugin API — semantic (webkit)", () => {
   test.afterEach(async () => {
     await clickPlugin("Popup Close");
     await expectPopupClosed();
+    // The close event reaches the widget after the popup is hidden. Wait for
+    // it so the next test does not read a stale count.
+    await expect.poll(() => pluginFixture.popupClosedCount()).toBe(openedCount);
   });
 
   test("plugin widget iframe is mounted and the popup buttons are reachable", async () => {
@@ -100,7 +110,7 @@ test.describe("Popup Plugin API — semantic (webkit)", () => {
       description: "PLUGIN-POP-001"
     });
 
-    await clickPlugin("Popup Show");
+    await showPopup();
 
     await expect(popupInner()).toBeVisible();
   });
@@ -111,7 +121,7 @@ test.describe("Popup Plugin API — semantic (webkit)", () => {
       description: "PLUGIN-POP-002"
     });
 
-    await clickPlugin("Popup Show");
+    await showPopup();
     await expect(popupInner()).toBeVisible();
     await clickPlugin("Popup Post");
 
@@ -126,7 +136,7 @@ test.describe("Popup Plugin API — semantic (webkit)", () => {
       description: "PLUGIN-POP-003"
     });
 
-    await clickPlugin("Popup Show");
+    await showPopup();
     await expect(popupInner()).toBeVisible();
     await expect
       .poll(
@@ -150,7 +160,7 @@ test.describe("Popup Plugin API — semantic (webkit)", () => {
     });
 
     const before = await pluginFixture.popupClosedCount();
-    await clickPlugin("Popup Show");
+    await showPopup();
     await expect(popupInner()).toBeVisible();
 
     await clickPlugin("Popup Close");
