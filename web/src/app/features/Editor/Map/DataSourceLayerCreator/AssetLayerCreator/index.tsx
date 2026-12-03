@@ -304,7 +304,9 @@ const AssetLayerCreator: FC<Props> = ({
           {checking && (
             <CheckWrapper data-testid="asset-layer-creator-checking">
               <Spinner />
-              {t("Checking the model")}
+              {tab === "cmsModels"
+                ? t("Checking the model")
+                : t("Checking the file")}
             </CheckWrapper>
           )}
           {addError && (

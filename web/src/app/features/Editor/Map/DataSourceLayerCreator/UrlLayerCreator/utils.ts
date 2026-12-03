@@ -203,6 +203,11 @@ const parseJson = (text: string): unknown => {
 const isObject = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
 
+// Cesium only loads CZML whose document packet has a "<Major>.<Minor>" version
+// string with major version 1 (CzmlDataSource processDocument).
+const isCzmlVersion = (version: unknown) =>
+  typeof version === "string" && /^1\.[^.]*$/.test(version);
+
 // The structure each JSON format requires at the top level of a complete
 // document. The GeoJSON loader reads only a Feature or FeatureCollection.
 const JSON_STRUCTURE: Record<
@@ -213,9 +218,13 @@ const JSON_STRUCTURE: Record<
     isObject(json) &&
     (json.type === "Feature" ||
       (json.type === "FeatureCollection" && Array.isArray(json.features))),
-  // An array of packets starting with the "document" packet.
+  // An array of packets starting with the "document" packet, which Cesium
+  // requires to carry a version.
   czml: (json) =>
-    Array.isArray(json) && isObject(json[0]) && json[0].id === "document",
+    Array.isArray(json) &&
+    isObject(json[0]) &&
+    json[0].id === "document" &&
+    isCzmlVersion(json[0].version),
   // https://github.com/CesiumGS/3d-tiles/blob/main/specification/schema/tileset.schema.json
   "3dtiles": (json) =>
     isObject(json) &&
@@ -224,11 +233,16 @@ const JSON_STRUCTURE: Record<
     isObject(json.root)
 };
 
-// The same checks on a truncated sample, which can't be parsed.
-const JSON_PREFIX: Record<"geojson" | "czml" | "3dtiles", RegExp> = {
-  geojson: /^\{[\s\S]*"type"\s*:\s*"(Feature|FeatureCollection)"/,
-  czml: /^\[\s*\{[\s\S]*"id"\s*:\s*"document"/,
-  "3dtiles": /^\{[\s\S]*"asset"\s*:/
+// The same checks on a truncated sample, which can't be parsed. Only "version"
+// in the document packet is meaningful in CZML, so finding it anywhere in the
+// sample is taken as the document packet's version.
+const JSON_PREFIX: Record<"geojson" | "czml" | "3dtiles", RegExp[]> = {
+  geojson: [/^\{[\s\S]*"type"\s*:\s*"(Feature|FeatureCollection)"/],
+  czml: [
+    /^\[\s*\{[\s\S]*"id"\s*:\s*"document"/,
+    /"version"\s*:\s*"1\.[^."]*"/
+  ],
+  "3dtiles": [/^\{[\s\S]*"asset"\s*:/]
 };
 
 // Whether the sampled body plausibly holds data of the given format. When the
@@ -246,7 +260,7 @@ const looksValid = (
     case "3dtiles":
       return complete
         ? JSON_STRUCTURE[format](parseJson(body))
-        : JSON_PREFIX[format].test(body);
+        : JSON_PREFIX[format].every((re) => re.test(body));
     case "kml":
       // KMZ is a zip archive ("PK" signature).
       return body.startsWith("PK") || /<kml[\s>]/i.test(body);
