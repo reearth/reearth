@@ -2,6 +2,153 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.0.0-beta.16.34 - 2026-12-02
+
+### Web
+
+#### 🔧 Bug Fixes
+
+- Keep modal background and click-to-close when modal.update omits them [VIZ-DEV-329] ([#2544](https://github.com/reearth/reearth-visualizer/pull/2544)) [`22f0dc`](https://github.com/reearth/reearth-visualizer/commit/22f0dc)
+
+#### Miscellaneous Tasks
+
+- Bump version to 1.0.0-beta.16.34 ([#2562](https://github.com/reearth/reearth-visualizer/pull/2562)) [`8651dd`](https://github.com/reearth/reearth-visualizer/commit/8651dd)
+- Type the scene-to-viewer mapping targets as ViewerProperty paths [VIZ-DEV-325] ([#2542](https://github.com/reearth/reearth-visualizer/pull/2542)) [`cf19ab`](https://github.com/reearth/reearth-visualizer/commit/cf19ab)
+
+### Server
+
+#### 🚀 Features
+
+- Record who first published a project or story [VIZ-DEV-278] ([#2563](https://github.com/reearth/reearth-visualizer/pull/2563)) [`35df97`](https://github.com/reearth/reearth-visualizer/commit/35df97)
+- Log project and scene IDs in the access log [VIZ-DEV-278] ([#2556](https://github.com/reearth/reearth-visualizer/pull/2556)) [`3c4f76`](https://github.com/reearth/reearth-visualizer/commit/3c4f76)
+- Accept workspace and project aliases in the REST API [VIZ-DEV-363] ([#2555](https://github.com/reearth/reearth-visualizer/pull/2555)) [`a0e55a`](https://github.com/reearth/reearth-visualizer/commit/a0e55a)
+- Record when a project or story is first published ([#2477](https://github.com/reearth/reearth-visualizer/pull/2477)) [`bc3b48`](https://github.com/reearth/reearth-visualizer/commit/bc3b48)
+
+#### 🔧 Bug Fixes
+
+- Reject &#x2F;api&#x2F;v1 requests without a bearer token before calling accounts [VIZ-DEV-343] ([#2550](https://github.com/reearth/reearth-visualizer/pull/2550)) [`e19c48`](https://github.com/reearth/reearth-visualizer/commit/e19c48)
+- Stop serving &#x2F;api&#x2F;ping and &#x2F;api&#x2F;health in public API mode [VIZ-DEV-343] ([#2551](https://github.com/reearth/reearth-visualizer/pull/2551)) [`59c61c`](https://github.com/reearth/reearth-visualizer/commit/59c61c)
+- Require a user for GetProjectList without a workspace ([#2559](https://github.com/reearth/reearth-visualizer/pull/2559)) [`ed8cab`](https://github.com/reearth/reearth-visualizer/commit/ed8cab)
+- Limit workspacePolicyCheck to workspace members ([#2558](https://github.com/reearth/reearth-visualizer/pull/2558)) [`ad02b9`](https://github.com/reearth/reearth-visualizer/commit/ad02b9)
+- Return only readable workspaces from the workspace loader ([#2557](https://github.com/reearth/reearth-visualizer/pull/2557)) [`4c3356`](https://github.com/reearth/reearth-visualizer/commit/4c3356)
+
+#### Miscellaneous Tasks
+
+- Upgrade Go from 1.27.2 to 1.27.4 ([#2553](https://github.com/reearth/reearth-visualizer/pull/2553)) [`42b805`](https://github.com/reearth/reearth-visualizer/commit/42b805)
+
+### Misc
+
+#### Miscellaneous Tasks
+
+- Update node.js to v24.22.3 ([#2548](https://github.com/reearth/reearth-visualizer/pull/2548)) [`175b15`](https://github.com/reearth/reearth-visualizer/commit/175b15)
+- Split Renovate&[#39](https://github.com/reearth/reearth-visualizer/pull/39);s Go updates into smaller groups and limit open PRs to 5 ([#2560](https://github.com/reearth/reearth-visualizer/pull/2560)) [`09e890`](https://github.com/reearth/reearth-visualizer/commit/09e890)
+
+### e2e
+
+#### 🧪 Testing
+
+- Add Popup plugin API semantic tests [VIZ-DEV-322] ([#2538](https://github.com/reearth/reearth-visualizer/pull/2538)) [`fc917c`](https://github.com/reearth/reearth-visualizer/commit/fc917c)
+
+### 
+
+#### Miscellaneous Tasks
+
+- Update node.js to v24.22.3 ([#2548](https://github.com/reearth/reearth-visualizer/pull/2548)) [`175b15`](https://github.com/reearth/reearth-visualizer/commit/175b15)
+- Split Renovate&[#39](https://github.com/reearth/reearth-visualizer/pull/39);s Go updates into smaller groups and limit open PRs to 5 ([#2560](https://github.com/reearth/reearth-visualizer/pull/2560)) [`09e890`](https://github.com/reearth/reearth-visualizer/commit/09e890)
+
+## 1.0.0-beta.16.33 - 2026-11-27
+
+### Web
+
+#### ✨ Refactor
+
+- Improve add layer from cms ui&#x2F;ux ([#2549](https://github.com/reearth/reearth-visualizer/pull/2549)) [`3edc99`](https://github.com/reearth/reearth-visualizer/commit/3edc99)
+
+#### Miscellaneous Tasks
+
+- Bump version to 1.0.0-beta.16.33 ([#2554](https://github.com/reearth/reearth-visualizer/pull/2554)) [`dcd8b0`](https://github.com/reearth/reearth-visualizer/commit/dcd8b0)
+
+### Misc
+
+#### Miscellaneous Tasks
+
+- Update dependency golangci&#x2F;golangci-lint to v2.15.0 ([#2499](https://github.com/reearth/reearth-visualizer/pull/2499)) [`e1638c`](https://github.com/reearth/reearth-visualizer/commit/e1638c)
+- Update reearth&#x2F;changelog-action digest to cd9d00f ([#2498](https://github.com/reearth/reearth-visualizer/pull/2498)) [`406aa8`](https://github.com/reearth/reearth-visualizer/commit/406aa8)
+- Update reearth&#x2F;actions digest to aa5f705 ([#2520](https://github.com/reearth/reearth-visualizer/pull/2520)) [`e52120`](https://github.com/reearth/reearth-visualizer/commit/e52120)
+
+### 
+
+#### Miscellaneous Tasks
+
+- Update dependency golangci&#x2F;golangci-lint to v2.15.0 ([#2499](https://github.com/reearth/reearth-visualizer/pull/2499)) [`e1638c`](https://github.com/reearth/reearth-visualizer/commit/e1638c)
+- Update reearth&#x2F;changelog-action digest to cd9d00f ([#2498](https://github.com/reearth/reearth-visualizer/pull/2498)) [`406aa8`](https://github.com/reearth/reearth-visualizer/commit/406aa8)
+- Update reearth&#x2F;actions digest to aa5f705 ([#2520](https://github.com/reearth/reearth-visualizer/pull/2520)) [`e52120`](https://github.com/reearth/reearth-visualizer/commit/e52120)
+
+## 1.0.0-beta.16.32 - 2026-11-18
+
+### Web
+
+#### 🔧 Bug Fixes
+
+- Use the atmosphere keys @reearth&#x2F;core reads for scene settings [VIZ-DEV-323] ([#2539](https://github.com/reearth/reearth-visualizer/pull/2539)) [`b68436`](https://github.com/reearth/reearth-visualizer/commit/b68436)
+
+#### ✨ Refactor
+
+- Add favicons for re:earth data services ([#2541](https://github.com/reearth/reearth-visualizer/pull/2541)) [`a323af`](https://github.com/reearth/reearth-visualizer/commit/a323af)
+
+#### Miscellaneous Tasks
+
+- Bump version to 1.0.0-beta.16.32 ([#2545](https://github.com/reearth/reearth-visualizer/pull/2545)) [`4611e0`](https://github.com/reearth/reearth-visualizer/commit/4611e0)
+
+### Server
+
+#### 📖 Documentation
+
+- Document publishment status, list filters and import state in the REST API spec [VIZ-DEV-260] ([#2537](https://github.com/reearth/reearth-visualizer/pull/2537)) [`9b69ea`](https://github.com/reearth/reearth-visualizer/commit/9b69ea)
+
+### Misc
+
+#### Miscellaneous Tasks
+
+- Revert v1.0.0 changelog ([#2547](https://github.com/reearth/reearth-visualizer/pull/2547)) [`253f07`](https://github.com/reearth/reearth-visualizer/commit/253f07)
+
+### e2e
+
+#### 🧪 Testing
+
+- Add Modal plugin API semantic tests [VIZ-DEV-321] ([#2533](https://github.com/reearth/reearth-visualizer/pull/2533)) [`e1d492`](https://github.com/reearth/reearth-visualizer/commit/e1d492)
+- Add Data plugin API semantic tests [VIZ-DEV-309] ([#2522](https://github.com/reearth/reearth-visualizer/pull/2522)) [`44af45`](https://github.com/reearth/reearth-visualizer/commit/44af45)
+
+### 
+
+#### Miscellaneous Tasks
+
+- Revert v1.0.0 changelog ([#2547](https://github.com/reearth/reearth-visualizer/pull/2547)) [`253f07`](https://github.com/reearth/reearth-visualizer/commit/253f07)
+
+## 1.0.0-beta.16.31 - 2026-11-17
+
+### Web
+
+#### ✨ Refactor
+
+- Remove member email from UI ([#2521](https://github.com/reearth/reearth-visualizer/pull/2521)) [`4c73e0`](https://github.com/reearth/reearth-visualizer/commit/4c73e0)
+
+#### Miscellaneous Tasks
+
+- Bump version to 1.0.0-beta.16.31 ([#2523](https://github.com/reearth/reearth-visualizer/pull/2523)) [`5a7e5f`](https://github.com/reearth/reearth-visualizer/commit/5a7e5f)
+
+### Server
+
+#### 🚀 Features
+
+- Add project export and import to the REST API [VIZ-DEV-260] ([#2488](https://github.com/reearth/reearth-visualizer/pull/2488)) [`d3dd2e`](https://github.com/reearth/reearth-visualizer/commit/d3dd2e)
+- Add project lifecycle endpoints to the REST API [VIZ-DEV-260] ([#2487](https://github.com/reearth/reearth-visualizer/pull/2487)) [`a18983`](https://github.com/reearth/reearth-visualizer/commit/a18983)
+- Add cms internal api intergation [VIZ-DEV-305] ([#2491](https://github.com/reearth/reearth-visualizer/pull/2491)) [`427f36`](https://github.com/reearth/reearth-visualizer/commit/427f36)
+
+#### 🔧 Bug Fixes
+
+- Tolerate hidden user emails from reearth-accounts ([#2518](https://github.com/reearth/reearth-visualizer/pull/2518)) [`bc8ffb`](https://github.com/reearth/reearth-visualizer/commit/bc8ffb)
+
 ## 1.0.0-beta.16.30 - 2026-11-04
 
 ### Web
