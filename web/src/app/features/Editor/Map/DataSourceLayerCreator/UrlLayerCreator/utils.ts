@@ -177,12 +177,17 @@ const requestUrl = (url: string, format: UrlFormat): string => {
   return url;
 };
 
-const readSample = async (res: Response) => {
+// Reads the first SAMPLE_BYTES of the body, and past them until `enough` holds
+// for the text read so far.
+const readSample = async (
+  res: Response,
+  enough: (text: string) => boolean = () => true
+) => {
   const reader = res.body?.getReader();
   const decoder = new TextDecoder();
   let text = "";
   let size = 0;
-  while (reader && size < SAMPLE_BYTES) {
+  while (reader && (size < SAMPLE_BYTES || !enough(text))) {
     const { done, value } = await reader.read();
     if (done) return { text, complete: true };
     size += value.length;
@@ -233,11 +238,13 @@ const JSON_STRUCTURE: Record<
     isObject(json.root)
 };
 
-// The first element of a JSON array when it is an object that ends within
-// `text`, else undefined (not an object, or cut off by the sample).
-const firstArrayObject = (text: string): string | undefined => {
+// The first element of a JSON array, when it is an object: its text once it
+// ends within `text`, or undefined while it doesn't. Null when `text` doesn't
+// start with an array whose first element is an object.
+const firstArrayObject = (input: string): string | null | undefined => {
+  const text = input.replace(/^\uFEFF/, "").trimStart();
   const start = text.match(/^\[\s*\{/)?.[0].length;
-  if (!start) return undefined;
+  if (!start) return null;
   let depth = 1;
   let inString = false;
   for (let i = start; i < text.length; i++) {
@@ -260,13 +267,11 @@ const JSON_PREFIX: Record<
 > = {
   geojson: (body) =>
     /^\{[\s\S]*"type"\s*:\s*"(Feature|FeatureCollection)"/.test(body),
-  // The document packet is parsed when it ends within the sample, so its
-  // version is checked as decoded JSON. One too long for the sample can't be
-  // checked, so only its id is looked for.
+  // The sample is read until the document packet ends (see checkResponse), so
+  // the packet is parsed and its version checked as decoded JSON.
   czml: (body) => {
     const first = firstArrayObject(body);
-    if (first === undefined)
-      return /^\[\s*\{[\s\S]*"id"\s*:\s*"document"/.test(body);
+    if (!first) return false;
     const packet = parseJson(first);
     return (
       isObject(packet) &&
@@ -325,9 +330,15 @@ export const checkResponse = async (
         ? undefined
         : { reason: "unreachable" };
     }
-    return looksValid(format, await readSample(res))
-      ? undefined
-      : { reason: "invalidData" };
+    // CZML is read until its first packet ends, so the document packet's
+    // version can be checked even when the packet is larger than the sample.
+    const sample = await readSample(
+      res,
+      format === "czml"
+        ? (text) => firstArrayObject(text) !== undefined
+        : undefined
+    );
+    return looksValid(format, sample) ? undefined : { reason: "invalidData" };
   } catch {
     return { reason: "unreachable" };
   }

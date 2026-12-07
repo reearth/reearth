@@ -97,6 +97,18 @@ describe("checkResponse (CZML)", () => {
     ).toBeUndefined();
   });
 
+  it("rejects a document packet past the sample without a valid version", async () => {
+    expect(
+      await check(pad([{ id: "document", name: longName, version: "2.0" }]))
+    ).toEqual({ reason: "invalidData" });
+    expect(
+      await check(pad([{ id: "document", version: "2.0", name: longName }]))
+    ).toEqual({ reason: "invalidData" });
+    expect(await check(pad([{ id: "document", name: longName }]))).toEqual({
+      reason: "invalidData"
+    });
+  });
+
   it("rejects a document packet without a version", async () => {
     expect(await check('[{"id":"document"}]')).toEqual({
       reason: "invalidData"
