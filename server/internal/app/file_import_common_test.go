@@ -274,3 +274,7 @@ func TestSecurityHandler_ImportOperator(t *testing.T) {
 		assert.Equal(t, accountsID.WorkspaceIDList{wid}, res.op.AcOperator.OwningWorkspaces)
 	})
 }
+
+func TestNewImportIdentity_OffIsNilInterface(t *testing.T) {
+	assert.True(t, newImportIdentity(config.AccountsAPIConfig{}) == nil)
+}

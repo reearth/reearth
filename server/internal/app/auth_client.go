@@ -247,9 +247,7 @@ func generateOperator(ctx context.Context, cfg *ServerConfig, u *accountsUser.Us
 	return operatorFor(ctx, cfg, uid, workspaces)
 }
 
-// operatorFor builds the operator for uid from the workspaces they belong to.
 func operatorFor(ctx context.Context, cfg *ServerConfig, uid accountsID.UserID, wsList accountsWorkspace.List) (*usecase.Operator, error) {
-
 	// NOTE(SCA-05, AI compliance scan finding): loads every full scene
 	// document in the user's workspaces on each authenticated request, just
 	// for the ID lists below. Accepted tradeoff: a real fix needs a

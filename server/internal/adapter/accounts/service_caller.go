@@ -21,22 +21,16 @@ import (
 
 const tokenFetchTimeout = 10 * time.Second
 
-// Identity is a user and the workspaces they belong to, as accounts reports them.
 type Identity struct {
 	User       *accountsUser.User
 	Workspaces accountsWorkspace.List
 }
 
-// ServiceCaller reads a user's profile and workspaces from accounts as a
-// registered service caller acting for that user (ADR-0002 case C). Its client
-// never carries a user token, so the client token and the act-as subject are
-// never mixed with one.
 type ServiceCaller struct {
 	users      gqluser.Repo
 	workspaces gqlworkspace.WorkspaceRepo
 }
 
-// NewServiceCaller returns (nil, nil) when no service caller setting is set.
 func NewServiceCaller(c config.AccountsAPIConfig) (*ServiceCaller, error) {
 	settings := []struct{ env, value string }{
 		{"REEARTH_ACCOUNTSAPI_AUDIENCE", c.Audience},
@@ -93,8 +87,6 @@ func NewServiceCaller(c config.AccountsAPIConfig) (*ServiceCaller, error) {
 	}, nil
 }
 
-// Resolve acts for uid and makes only the two calls accounts allows a user
-// subject: me, then findByUser.
 func (s *ServiceCaller) Resolve(ctx context.Context, uid accountsID.UserID) (*Identity, error) {
 	ctx = servicetoken.WithActAs(ctx, "user:"+uid.String())
 

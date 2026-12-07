@@ -37,8 +37,6 @@ func runServer(ctx context.Context, conf *config.Config, otelServiceName otel.Ot
 	}).Run(ctx)
 }
 
-// newImportIdentity returns an untyped nil when the service caller is off, so
-// ServerConfig.ImportIdentity == nil holds.
 func newImportIdentity(conf config.AccountsAPIConfig) ImportIdentity {
 	sc, err := adpaccounts.NewServiceCaller(conf)
 	if err != nil {
@@ -67,9 +65,8 @@ type ServerConfig struct {
 	AccountRepos      *accountsInfra.Container
 	AccountGateways   *accountsGateway.Container
 	AccountsAPIClient *gqlclient.Client
-	// ImportIdentity is nil unless the accounts service caller is configured.
-	ImportIdentity ImportIdentity
-	ServiceName    otel.OtelServiceName
+	ImportIdentity    ImportIdentity
+	ServiceName       otel.OtelServiceName
 }
 
 func NewServer(ctx context.Context, cfg *ServerConfig) *WebServer {

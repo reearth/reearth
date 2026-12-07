@@ -107,8 +107,6 @@ type AccountsAPIConfig struct {
 	Host    string `default:"http://localhost:8090"`
 	Timeout int    `default:"30"`
 
-	// Set all four to call accounts as a registered service caller (ADR-0002
-	// case C) where no user token exists. ClientKey is a PEM private key.
 	Audience  string `pp:",omitempty"`
 	ClientID  string `pp:",omitempty"`
 	TokenURL  string `pp:",omitempty"`

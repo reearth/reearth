@@ -140,16 +140,10 @@ func SplitFilename(objectPath string) (string, *accountsID.WorkspaceID, *id.Proj
 	return base, &wid, &pid, &uid, nil
 }
 
-// ImportIdentity looks up the user an import acts for, and their workspaces,
-// in accounts.
 type ImportIdentity interface {
 	Resolve(ctx context.Context, uid accountsID.UserID) (*adpaccounts.Identity, error)
 }
 
-// importUserAndOperator returns the user named in the imported object and
-// their operator, from accounts when cfg.ImportIdentity is set and from the
-// accounts database otherwise. A nil user with no error means the database
-// has no such user.
 func importUserAndOperator(ctx context.Context, cfg *ServerConfig, uid accountsID.UserID) (*accountsUser.User, *usecase.Operator, error) {
 	if cfg.ImportIdentity != nil {
 		identity, err := cfg.ImportIdentity.Resolve(ctx, uid)
