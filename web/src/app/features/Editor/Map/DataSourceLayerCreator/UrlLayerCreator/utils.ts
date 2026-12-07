@@ -233,16 +233,48 @@ const JSON_STRUCTURE: Record<
     isObject(json.root)
 };
 
-// The same checks on a truncated sample, which can't be parsed. Only "version"
-// in the document packet is meaningful in CZML, so finding it anywhere in the
-// sample is taken as the document packet's version.
-const JSON_PREFIX: Record<"geojson" | "czml" | "3dtiles", RegExp[]> = {
-  geojson: [/^\{[\s\S]*"type"\s*:\s*"(Feature|FeatureCollection)"/],
-  czml: [
-    /^\[\s*\{[\s\S]*"id"\s*:\s*"document"/,
-    /"version"\s*:\s*"1\.[^."]*"/
-  ],
-  "3dtiles": [/^\{[\s\S]*"asset"\s*:/]
+// The first element of a JSON array when it is an object that ends within
+// `text`, else undefined (not an object, or cut off by the sample).
+const firstArrayObject = (text: string): string | undefined => {
+  const start = text.match(/^\[\s*\{/)?.[0].length;
+  if (!start) return undefined;
+  let depth = 1;
+  let inString = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (ch === "\\") i++;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === "{" || ch === "[") depth++;
+    else if ((ch === "}" || ch === "]") && --depth === 0)
+      return text.slice(start - 1, i + 1);
+  }
+  return undefined;
+};
+
+// The same checks on a truncated sample, which can't be parsed as a whole.
+const JSON_PREFIX: Record<
+  "geojson" | "czml" | "3dtiles",
+  (body: string) => boolean
+> = {
+  geojson: (body) =>
+    /^\{[\s\S]*"type"\s*:\s*"(Feature|FeatureCollection)"/.test(body),
+  // The document packet is parsed when it ends within the sample, so its
+  // version is checked as decoded JSON. One too long for the sample can't be
+  // checked, so only its id is looked for.
+  czml: (body) => {
+    const first = firstArrayObject(body);
+    if (first === undefined)
+      return /^\[\s*\{[\s\S]*"id"\s*:\s*"document"/.test(body);
+    const packet = parseJson(first);
+    return (
+      isObject(packet) &&
+      packet.id === "document" &&
+      isCzmlVersion(packet.version)
+    );
+  },
+  "3dtiles": (body) => /^\{[\s\S]*"asset"\s*:/.test(body)
 };
 
 // Whether the sampled body plausibly holds data of the given format. When the
@@ -260,7 +292,7 @@ const looksValid = (
     case "3dtiles":
       return complete
         ? JSON_STRUCTURE[format](parseJson(body))
-        : JSON_PREFIX[format].every((re) => re.test(body));
+        : JSON_PREFIX[format](body);
     case "kml":
       // KMZ is a zip archive ("PK" signature).
       return body.startsWith("PK") || /<kml[\s>]/i.test(body);

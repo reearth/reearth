@@ -142,8 +142,8 @@ Search by the name: 名前で検索
 Some items could not be loaded from CMS.: 一部の項目をCMSから読み込めませんでした。
 Project: プロジェクト
 Uploaded at: アップロード日時
-No assets found: アセットが見つかりません
 No models found: モデルが見つかりません
+No assets found: アセットが見つかりません
 Try adjusting your search or filters: 検索条件やフィルターを変更してみてください
 Details: 詳細
 Model: モデル
@@ -159,8 +159,8 @@ Loading preview...: プレビューを読み込み中...
 No geometry field, so this model can't be added as a layer.: ジオメトリフィールドがないため、このモデルはレイヤーとして追加できません。
 First {{shown}} of {{total}} items: 全{{total}}件中、最初の{{shown}}件
 '{{count}} items_other': '{{count}}件'
-Mixed: 混在
 Latitude and longitude columns found: 緯度・経度の列が見つかりました
+Mixed: 混在
 '{{count}} features_other': '{{count}}件のフィーチャー'
 Close: 閉じる
 Open in CMS: CMSで開く
@@ -169,7 +169,9 @@ All CMS projects: すべてのCMSプロジェクト
 No Geometry field was found in this model, so GeoJSON export is not available.: このモデルにはジオメトリフィールドがないため、GeoJSONとして出力できません。
 The model could not be loaded from the CMS Public API. Make sure it is published to the Public API.: CMSのパブリックAPIからモデルを読み込めませんでした。モデルがパブリックAPIで公開されているか確認してください。
 This asset is private in CMS, so it cannot be loaded on the map. Make it public in CMS to add it.: このアセットはCMSで非公開のため、地図に読み込めません。追加するにはCMSで公開してください。
-'This file is not valid CZML. The data must be an array of packets whose first packet has "id": "document" and a "version" (e.g. "1.0").': 'このファイルは有効なCZMLではありません。データはパケットの配列で、最初のパケットに"id": "document"と"version"（例: "1.0"）が必要です。'
+'This file is not valid CZML. The data must be an array of packets whose first packet has "id": "document" and a "version" (e.g. "1.0").': >-
+  このファイルは有効なCZMLではありません。データはパケットの配列で、最初のパケットに"id": "document"と"version"（例:
+  "1.0"）が必要です。
 Cannot add this Model: このモデルは追加できません
 Cannot add this Asset: このアセットは追加できません
 Could not copy the asset URL to the clipboard: アセットURLをクリップボードにコピーできませんでした

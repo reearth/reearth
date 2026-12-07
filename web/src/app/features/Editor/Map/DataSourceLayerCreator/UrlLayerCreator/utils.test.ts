@@ -37,8 +37,28 @@ describe("inferFormat", () => {
 });
 
 describe("checkResponse (CZML)", () => {
+  const SAMPLE_BYTES = 64 * 1024;
+  // A minimal response streaming the body in chunks. A real `Response` can't
+  // be read under jsdom with the web-streams polyfill on Node 24.
+  const fakeResponse = (body: string) => {
+    const bytes = new TextEncoder().encode(body);
+    let offset = 0;
+    const stream = {
+      getReader: () => ({
+        read: async () => {
+          if (offset >= bytes.length) return { done: true, value: undefined };
+          const value = bytes.slice(offset, offset + 16 * 1024);
+          offset += value.length;
+          return { done: false, value };
+        },
+        cancel: async () => undefined
+      }),
+      cancel: async () => undefined
+    };
+    return { ok: true, status: 200, body: stream } as unknown as Response;
+  };
   const check = (body: string) => {
-    vi.stubGlobal("fetch", async () => new Response(body));
+    vi.stubGlobal("fetch", async () => fakeResponse(body));
     return checkResponse(
       "https://example.com/data.czml",
       "czml",
@@ -46,11 +66,15 @@ describe("checkResponse (CZML)", () => {
     );
   };
   // Larger than the sample, so only the truncated-sample check runs.
-  const pad = (packets: object[]) =>
-    JSON.stringify([
+  const pad = (packets: object[]) => {
+    const body = JSON.stringify([
       ...packets,
-      ...Array.from({ length: 2000 }, (_, i) => ({ id: `p${i}`, name: "x" }))
+      ...Array.from({ length: 4000 }, (_, i) => ({ id: `p${i}`, name: "x" }))
     ]);
+    expect(new TextEncoder().encode(body).length).toBeGreaterThan(SAMPLE_BYTES);
+    return body;
+  };
+  const longName = "x".repeat(70000);
 
   afterEach(() => vi.unstubAllGlobals());
 
@@ -61,6 +85,18 @@ describe("checkResponse (CZML)", () => {
     ).toBeUndefined();
   });
 
+  it("accepts a version with escaped characters", async () => {
+    const packet = '{"id":"document","version":"1\\u002e0"}';
+    expect(await check(`[${packet}]`)).toBeUndefined();
+    expect(await check(pad([]).replace(/^\[/, `[${packet},`))).toBeUndefined();
+  });
+
+  it("accepts a document packet that ends past the sample", async () => {
+    expect(
+      await check(pad([{ id: "document", name: longName, version: "1.0" }]))
+    ).toBeUndefined();
+  });
+
   it("rejects a document packet without a version", async () => {
     expect(await check('[{"id":"document"}]')).toEqual({
       reason: "invalidData"
@@ -68,6 +104,12 @@ describe("checkResponse (CZML)", () => {
     expect(await check(pad([{ id: "document" }]))).toEqual({
       reason: "invalidData"
     });
+  });
+
+  it("rejects data whose first packet isn't the document packet", async () => {
+    expect(
+      await check(pad([{ id: "p", name: longName }, { id: "document" }]))
+    ).toEqual({ reason: "invalidData" });
   });
 
   it("rejects a version Cesium can't read", async () => {
