@@ -3,9 +3,11 @@ package config
 import (
 	"crypto/rsa"
 	"fmt"
-	"net"
+	"net/netip"
 	"net/url"
+	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/reearth/reearth-accounts/server/pkg/servicetoken"
 )
@@ -21,11 +23,16 @@ type ServiceCallerConfig struct {
 
 // ServiceCaller returns nil when none of the service caller settings are set.
 func (c AccountsAPIConfig) ServiceCaller() (*ServiceCallerConfig, error) {
+	audience := strings.TrimSpace(c.Audience)
+	clientID := strings.TrimSpace(c.ClientID)
+	tokenURL := strings.TrimSpace(c.TokenURL)
+	clientKey := strings.TrimSpace(c.ClientKey)
+
 	settings := []struct{ env, value string }{
-		{"REEARTH_ACCOUNTSAPI_AUDIENCE", c.Audience},
-		{"REEARTH_ACCOUNTSAPI_CLIENTID", c.ClientID},
-		{"REEARTH_ACCOUNTSAPI_TOKENURL", c.TokenURL},
-		{"REEARTH_ACCOUNTSAPI_CLIENTKEY", c.ClientKey},
+		{"REEARTH_ACCOUNTSAPI_AUDIENCE", audience},
+		{"REEARTH_ACCOUNTSAPI_CLIENTID", clientID},
+		{"REEARTH_ACCOUNTSAPI_TOKENURL", tokenURL},
+		{"REEARTH_ACCOUNTSAPI_CLIENTKEY", clientKey},
 	}
 	var missing []string
 	for _, s := range settings {
@@ -40,14 +47,14 @@ func (c AccountsAPIConfig) ServiceCaller() (*ServiceCallerConfig, error) {
 		return nil, fmt.Errorf("accounts service caller: set all or none of the service caller settings; missing %s", strings.Join(missing, ", "))
 	}
 
-	if err := requireSecureURL("REEARTH_ACCOUNTSAPI_TOKENURL", c.TokenURL); err != nil {
+	if err := requireSecureURL("REEARTH_ACCOUNTSAPI_TOKENURL", tokenURL); err != nil {
 		return nil, err
 	}
 	if err := requireSecureURL("REEARTH_ACCOUNTSAPI_HOST", c.Host); err != nil {
 		return nil, err
 	}
 
-	key, err := servicetoken.ParsePrivateKeyPEM([]byte(c.ClientKey))
+	key, err := servicetoken.ParsePrivateKeyPEM([]byte(clientKey))
 	if err != nil {
 		return nil, fmt.Errorf("accounts service caller: REEARTH_ACCOUNTSAPI_CLIENTKEY: %w", err)
 	}
@@ -55,19 +62,22 @@ func (c AccountsAPIConfig) ServiceCaller() (*ServiceCallerConfig, error) {
 	return &ServiceCallerConfig{
 		Host:     c.Host,
 		Timeout:  c.Timeout,
-		TokenURL: c.TokenURL,
-		ClientID: c.ClientID,
-		Audience: c.Audience,
+		TokenURL: tokenURL,
+		ClientID: clientID,
+		Audience: audience,
 		Key:      key,
 	}, nil
 }
 
-// requireSecureURL allows plain http only for a host on this machine or a
-// single-label name such as a compose service, as accounts ADR-0002 does.
+// requireSecureURL allows plain http only for an explicitly local host, as
+// accounts ADR-0002 does. Errors name the env var and never quote the value.
 func requireSecureURL(env, raw string) error {
 	u, err := url.Parse(raw)
-	if err != nil || u.Hostname() == "" {
-		return fmt.Errorf("accounts service caller: %s is not an absolute URL", env)
+	if err != nil || u.Hostname() == "" || strings.IndexFunc(u.Hostname(), func(r rune) bool { return r > unicode.MaxASCII }) >= 0 {
+		return fmt.Errorf("accounts service caller: %s is not an absolute URL with an ASCII host", env)
+	}
+	if u.User != nil {
+		return fmt.Errorf("accounts service caller: %s must not contain credentials", env)
 	}
 	switch u.Scheme {
 	case "https":
@@ -77,16 +87,18 @@ func requireSecureURL(env, raw string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("accounts service caller: %s must use https unless its host is local", env)
+	return fmt.Errorf("accounts service caller: %s must use https unless its host is localhost, a loopback IP, or a single-label name", env)
 }
+
+// singleLabel matches localhost or a compose service name. It must start with
+// a letter so numeric IPv4 forms such as 2852039166 or 0xa9fea9fe do not pass.
+var singleLabel = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 
 func isLocalHost(host string) bool {
 	host = strings.ToLower(host)
-	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+	if singleLabel.MatchString(host) {
 		return true
 	}
-	if ip := net.ParseIP(host); ip != nil {
-		return ip.IsLoopback()
-	}
-	return !strings.Contains(host, ".")
+	addr, err := netip.ParseAddr(host)
+	return err == nil && addr.Zone() == "" && addr.IsLoopback()
 }

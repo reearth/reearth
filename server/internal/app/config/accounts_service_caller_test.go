@@ -84,20 +84,57 @@ func TestAccountsAPIConfig_ServiceCaller(t *testing.T) {
 		}
 	})
 
-	t.Run("plain http is allowed only for a local host", func(t *testing.T) {
+	t.Run("surrounding whitespace is trimmed and blank counts as unset", func(t *testing.T) {
+		c := full
+		c.ClientID = "visualizer\n"
+		c.Audience = " https://accounts "
+		c.TokenURL = "\thttps://idp.example.com/oauth/token "
+		c.ClientKey = "\n" + keyPEM + "\n"
+		sc, err := c.ServiceCaller()
+		require.NoError(t, err)
+		assert.Equal(t, "visualizer", sc.ClientID)
+		assert.Equal(t, "https://accounts", sc.Audience)
+		assert.Equal(t, "https://idp.example.com/oauth/token", sc.TokenURL)
+
+		sc, err = AccountsAPIConfig{Host: "http://accounts", ClientID: " ", Audience: "\t", TokenURL: "\n", ClientKey: "  "}.ServiceCaller()
+		assert.NoError(t, err)
+		assert.Nil(t, sc)
+
+		c = full
+		c.ClientID = "  "
+		_, err = c.ServiceCaller()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "REEARTH_ACCOUNTSAPI_CLIENTID")
+	})
+
+	t.Run("plain http is allowed only for an explicitly local host", func(t *testing.T) {
 		for _, tc := range []struct {
 			url string
 			ok  bool
 		}{
 			{"https://idp.example.com/oauth/token", true},
+			{"HTTPS://idp.example.com/oauth/token", true},
 			{"http://localhost:8090", true},
 			{"http://LOCALHOST:8090", true},
-			{"http://accounts.localhost", true},
+			{"http://127.0.0.1", true},
 			{"http://127.0.0.1:8090", true},
 			{"http://[::1]:8090", true},
 			{"http://reearth-accounts:8090", true},
+			{"http://mock-oauth2:8091", true},
 			{"http://idp.example.com/oauth/token", false},
+			{"http://accounts.localhost", false},
 			{"http://10.0.0.5:8090", false},
+			{"http://idp\u3002attacker\u3002example/", false},
+			{"http://idp\uff0eattacker\uff0eexample/", false},
+			{"http://idp\uff61attacker\uff61example/", false},
+			{"https://idp\u3002example\u3002com/", false},
+			{"http://0xa9fea9fe/", false},
+			{"http://2852039166/", false},
+			{"http://[fe80::1%25eth0]:8090", false},
+			{"http://[2001:db8::1%25eth0]:8090", false},
+			{"http://[::1%25lo]:8090", false},
+			{"https://user:SENTINEL-pass@idp.example.com/token", false},
+			{"http://user:SENTINEL-pass@localhost:8090", false},
 			{"ftp://localhost/token", false},
 			{"localhost:8090", false},
 		} {
@@ -118,6 +155,7 @@ func TestAccountsAPIConfig_ServiceCaller(t *testing.T) {
 					require.Error(t, err)
 					assert.Nil(t, sc)
 					assert.Contains(t, err.Error(), env)
+					assert.NotContains(t, err.Error(), "SENTINEL")
 					assert.NotContains(t, err.Error(), keyPEM[40:80])
 				})
 			}
