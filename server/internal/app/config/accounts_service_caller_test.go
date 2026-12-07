@@ -83,4 +83,44 @@ func TestAccountsAPIConfig_ServiceCaller(t *testing.T) {
 			})
 		}
 	})
+
+	t.Run("plain http is allowed only for a local host", func(t *testing.T) {
+		for _, tc := range []struct {
+			url string
+			ok  bool
+		}{
+			{"https://idp.example.com/oauth/token", true},
+			{"http://localhost:8090", true},
+			{"http://LOCALHOST:8090", true},
+			{"http://accounts.localhost", true},
+			{"http://127.0.0.1:8090", true},
+			{"http://[::1]:8090", true},
+			{"http://reearth-accounts:8090", true},
+			{"http://idp.example.com/oauth/token", false},
+			{"http://10.0.0.5:8090", false},
+			{"ftp://localhost/token", false},
+			{"localhost:8090", false},
+		} {
+			for _, env := range []string{"REEARTH_ACCOUNTSAPI_TOKENURL", "REEARTH_ACCOUNTSAPI_HOST"} {
+				t.Run(env+" "+tc.url, func(t *testing.T) {
+					c := full
+					if env == "REEARTH_ACCOUNTSAPI_TOKENURL" {
+						c.TokenURL = tc.url
+					} else {
+						c.Host = tc.url
+					}
+					sc, err := c.ServiceCaller()
+					if tc.ok {
+						assert.NoError(t, err)
+						assert.NotNil(t, sc)
+						return
+					}
+					require.Error(t, err)
+					assert.Nil(t, sc)
+					assert.Contains(t, err.Error(), env)
+					assert.NotContains(t, err.Error(), keyPEM[40:80])
+				})
+			}
+		}
+	})
 }
