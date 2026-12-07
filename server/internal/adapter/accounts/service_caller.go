@@ -6,10 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
-	"github.com/hasura/go-graphql-client"
 	"github.com/reearth/reearth-accounts/server/pkg/gqlclient"
 	gqluser "github.com/reearth/reearth-accounts/server/pkg/gqlclient/user"
 	gqlworkspace "github.com/reearth/reearth-accounts/server/pkg/gqlclient/workspace"
@@ -40,36 +38,44 @@ type ServiceCaller struct {
 	workspaces gqlworkspace.WorkspaceRepo
 }
 
-func NewServiceCaller(s Settings) (*ServiceCaller, error) {
-	// Following a redirect would resend the client assertion or the bearer
-	// token to wherever the response points.
-	noRedirect := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+// Following a redirect would resend the client assertion or the bearer token
+// to wherever the response points.
+var errRedirect = errors.New("accounts service caller: refusing to follow a redirect")
 
+type noRedirect struct{ next http.RoundTripper }
+
+func (t noRedirect) RoundTrip(req *http.Request) (*http.Response, error) {
+	res, err := t.next.RoundTrip(req)
+	if err != nil {
+		return nil, err
+	}
+	if res.StatusCode >= 300 && res.StatusCode < 400 {
+		_ = res.Body.Close()
+		return nil, errRedirect
+	}
+	return res, nil
+}
+
+func NewServiceCaller(s Settings) (*ServiceCaller, error) {
 	src, err := servicetoken.New(servicetoken.Config{
-		TokenURL:   s.TokenURL,
-		ClientID:   s.ClientID,
-		Audience:   s.Audience,
-		Key:        s.Key,
-		HTTPClient: &http.Client{Timeout: tokenFetchTimeout, CheckRedirect: noRedirect},
+		TokenURL: s.TokenURL,
+		ClientID: s.ClientID,
+		Audience: s.Audience,
+		Key:      s.Key,
+		HTTPClient: &http.Client{
+			Timeout:       tokenFetchTimeout,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("accounts service caller: %w", err)
 	}
 
-	httpClient := &http.Client{
-		Transport: &servicetoken.Transport{
-			Source: src,
-			Base:   gqlclient.NewAccountsTransport(http.DefaultTransport, gqlclient.InternalServiceVisualizerAPI),
-		},
-		Timeout:       time.Duration(s.Timeout) * time.Second,
-		CheckRedirect: noRedirect,
-	}
-	gql := graphql.NewClient(strings.TrimRight(s.Host, "/")+"/api/graphql", httpClient)
-
-	return &ServiceCaller{
-		users:      gqluser.NewRepo(gql),
-		workspaces: gqlworkspace.NewRepo(gql),
-	}, nil
+	c := gqlclient.NewClient(s.Host, s.Timeout, &servicetoken.Transport{
+		Source: src,
+		Base:   gqlclient.NewAccountsTransport(noRedirect{next: http.DefaultTransport}, gqlclient.InternalServiceVisualizerAPI),
+	})
+	return &ServiceCaller{users: c.UserRepo, workspaces: c.WorkspaceRepo}, nil
 }
 
 func (s *ServiceCaller) Resolve(ctx context.Context, uid accountsID.UserID) (*Identity, error) {

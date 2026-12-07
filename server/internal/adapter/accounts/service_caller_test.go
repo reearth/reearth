@@ -16,6 +16,7 @@ import (
 	"github.com/reearth/reearth-accounts/server/pkg/role"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )
 
 const clientToken = "client-token-1"
@@ -217,4 +218,22 @@ func TestServiceCaller_Resolve_DoesNotFollowRedirects(t *testing.T) {
 		require.Error(t, err)
 		assert.Zero(t, targetHits.Load(), "the client token is not sent to the redirect target")
 	})
+}
+
+func TestServiceCaller_Resolve_PropagatesTraceContext(t *testing.T) {
+	idp, _ := countingServer(t, tokenEndpointOK)
+	acc := newFakeAccounts(t, accountsID.NewUserID())
+	sc := newCaller(t, acc.srv.URL, idp.URL)
+
+	ctx, span := sdktrace.NewTracerProvider().Tracer("visualizer").Start(context.Background(), "import")
+	defer span.End()
+	_, err := sc.Resolve(ctx, acc.meID)
+	require.NoError(t, err)
+
+	reqs, _ := acc.seen()
+	require.NotEmpty(t, reqs)
+	traceID := span.SpanContext().TraceID().String()
+	for _, r := range reqs {
+		assert.Contains(t, r.Header.Get("traceparent"), traceID)
+	}
 }
