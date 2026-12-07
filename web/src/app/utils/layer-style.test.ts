@@ -71,6 +71,37 @@ describe("getLayerStyleValue", () => {
     expect(result).toEqual(defaultStyle.style);
   });
 
+  test("should drop empty string values of number fields only", () => {
+    const layerStyles: LayerStyle[] = [
+      {
+        id: "style5",
+        name: "Style 5",
+        value: {
+          marker: {
+            pointSize: "",
+            far: "",
+            near: 100,
+            heightReference: "none",
+            labelText: ""
+          },
+          polyline: { strokeWidth: "" },
+          model: { maximumScale: "" }
+        } as unknown as Partial<LayerAppearanceTypes>
+      }
+    ];
+    expect(getLayerStyleValue(layerStyles, "style5")).toEqual({
+      marker: { near: 100, heightReference: "none", labelText: "" },
+      polyline: {},
+      model: {}
+    });
+  });
+
+  test("should return the same object when nothing is dropped", () => {
+    expect(getLayerStyleValue(mockLayerStyles, "style1")).toBe(
+      mockLayerStyles[0].value
+    );
+  });
+
   test("should handle undefined type parameter", () => {
     const result = getLayerStyleValue(mockLayerStyles, "style2", undefined);
     expect(result).toEqual({
