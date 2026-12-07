@@ -249,14 +249,20 @@ func TestSecurityHandler_ImportOperator(t *testing.T) {
 		assert.Equal(t, accountsID.WorkspaceIDList{wid}, res.op.AcOperator.OwningWorkspaces)
 	})
 
-	t.Run("a Resolve error stops the import", func(t *testing.T) {
+	t.Run("a Resolve error stops the import with a retryable 503 that hides the cause", func(t *testing.T) {
 		cfg := newImportServerConfig()
-		cfg.ImportIdentity = &fakeImportIdentity{err: errors.New("accounts unavailable")}
+		upstream := "SENTINEL upstream detail"
+		cfg.ImportIdentity = &fakeImportIdentity{err: errors.New(upstream)}
 
 		res := serveImportPush(t, cfg, uid)
 
-		assert.Error(t, res.err)
 		assert.False(t, res.called)
+		var he *echo.HTTPError
+		require.ErrorAs(t, res.err, &he)
+		assert.Equal(t, http.StatusServiceUnavailable, he.Code)
+		code, msg := errorMessage(res.err, func(string, ...interface{}) {})
+		assert.Equal(t, http.StatusServiceUnavailable, code)
+		assert.NotContains(t, msg, upstream)
 	})
 
 	t.Run("reads the accounts database when ImportIdentity is nil", func(t *testing.T) {
