@@ -4,9 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
-	"crypto/x509"
 	"encoding/json"
-	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,20 +14,17 @@ import (
 
 	accountsID "github.com/reearth/reearth-accounts/server/pkg/id"
 	"github.com/reearth/reearth-accounts/server/pkg/role"
-	"github.com/reearth/reearth/server/internal/app/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 const clientToken = "client-token-1"
 
-func newKeyPEM(t *testing.T) string {
+func newKey(t *testing.T) *rsa.PrivateKey {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
-	der, err := x509.MarshalPKCS8PrivateKey(key)
-	require.NoError(t, err)
-	return string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
+	return key
 }
 
 func countingServer(t *testing.T, h http.HandlerFunc) (*httptest.Server, *atomic.Int32) {
@@ -126,16 +121,15 @@ func (f *fakeAccounts) seen() ([]*http.Request, []string) {
 
 func newCaller(t *testing.T, accountsURL, tokenURL string) *ServiceCaller {
 	t.Helper()
-	sc, err := NewServiceCaller(config.AccountsAPIConfig{
-		Host:      accountsURL,
-		Timeout:   5,
-		Audience:  "https://accounts",
-		ClientID:  "visualizer",
-		TokenURL:  tokenURL,
-		ClientKey: newKeyPEM(t),
+	sc, err := NewServiceCaller(Settings{
+		Host:     accountsURL,
+		Timeout:  5,
+		Audience: "https://accounts",
+		ClientID: "visualizer",
+		TokenURL: tokenURL,
+		Key:      newKey(t),
 	})
 	require.NoError(t, err)
-	require.NotNil(t, sc)
 	return sc
 }
 
@@ -222,63 +216,5 @@ func TestServiceCaller_Resolve_DoesNotFollowRedirects(t *testing.T) {
 		_, err := sc.Resolve(context.Background(), accountsID.NewUserID())
 		require.Error(t, err)
 		assert.Zero(t, targetHits.Load(), "the client token is not sent to the redirect target")
-	})
-}
-
-func TestNewServiceCaller_Config(t *testing.T) {
-	keyPEM := newKeyPEM(t)
-	full := config.AccountsAPIConfig{
-		Host:      "http://accounts",
-		Timeout:   5,
-		Audience:  "https://accounts",
-		ClientID:  "visualizer",
-		TokenURL:  "https://idp/oauth/token",
-		ClientKey: keyPEM,
-	}
-
-	t.Run("off when none are set", func(t *testing.T) {
-		sc, err := NewServiceCaller(config.AccountsAPIConfig{Host: "http://accounts", Timeout: 5})
-		assert.NoError(t, err)
-		assert.Nil(t, sc)
-	})
-
-	t.Run("on when all are set", func(t *testing.T) {
-		sc, err := NewServiceCaller(full)
-		assert.NoError(t, err)
-		assert.NotNil(t, sc)
-	})
-
-	t.Run("partial settings name the missing env vars", func(t *testing.T) {
-		c := full
-		c.TokenURL = ""
-		c.ClientKey = ""
-		sc, err := NewServiceCaller(c)
-		require.Error(t, err)
-		assert.Nil(t, sc)
-		assert.Contains(t, err.Error(), "REEARTH_ACCOUNTSAPI_TOKENURL")
-		assert.Contains(t, err.Error(), "REEARTH_ACCOUNTSAPI_CLIENTKEY")
-		assert.NotContains(t, err.Error(), "REEARTH_ACCOUNTSAPI_CLIENTID")
-		assert.NotContains(t, err.Error(), "visualizer")
-	})
-
-	t.Run("a key that does not parse is refused without quoting it", func(t *testing.T) {
-		garbage := "SENTINEL-not-a-key-0123456789"
-		for name, key := range map[string]string{
-			"not PEM":      garbage,
-			"broken PEM":   string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: []byte(garbage)})),
-			"wrong header": strings.Replace(keyPEM, "PRIVATE KEY", "PUBLIC KEY", 2),
-		} {
-			t.Run(name, func(t *testing.T) {
-				c := full
-				c.ClientKey = key
-				sc, err := NewServiceCaller(c)
-				require.Error(t, err)
-				assert.Nil(t, sc)
-				assert.Contains(t, err.Error(), "REEARTH_ACCOUNTSAPI_CLIENTKEY")
-				assert.NotContains(t, err.Error(), garbage)
-				assert.NotContains(t, err.Error(), "-----BEGIN")
-				assert.NotContains(t, err.Error(), keyPEM[40:80])
-			})
-		}
 	})
 }

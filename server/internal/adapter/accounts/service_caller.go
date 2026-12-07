@@ -2,6 +2,7 @@ package accounts
 
 import (
 	"context"
+	"crypto/rsa"
 	"errors"
 	"fmt"
 	"net/http"
@@ -16,10 +17,18 @@ import (
 	"github.com/reearth/reearth-accounts/server/pkg/servicetoken"
 	accountsUser "github.com/reearth/reearth-accounts/server/pkg/user"
 	accountsWorkspace "github.com/reearth/reearth-accounts/server/pkg/workspace"
-	"github.com/reearth/reearth/server/internal/app/config"
 )
 
 const tokenFetchTimeout = 10 * time.Second
+
+type Settings struct {
+	Host     string
+	Timeout  int
+	TokenURL string
+	ClientID string
+	Audience string
+	Key      *rsa.PrivateKey
+}
 
 type Identity struct {
 	User       *accountsUser.User
@@ -31,40 +40,16 @@ type ServiceCaller struct {
 	workspaces gqlworkspace.WorkspaceRepo
 }
 
-func NewServiceCaller(c config.AccountsAPIConfig) (*ServiceCaller, error) {
-	settings := []struct{ env, value string }{
-		{"REEARTH_ACCOUNTSAPI_AUDIENCE", c.Audience},
-		{"REEARTH_ACCOUNTSAPI_CLIENTID", c.ClientID},
-		{"REEARTH_ACCOUNTSAPI_TOKENURL", c.TokenURL},
-		{"REEARTH_ACCOUNTSAPI_CLIENTKEY", c.ClientKey},
-	}
-	var missing []string
-	for _, s := range settings {
-		if s.value == "" {
-			missing = append(missing, s.env)
-		}
-	}
-	if len(missing) == len(settings) {
-		return nil, nil
-	}
-	if len(missing) > 0 {
-		return nil, fmt.Errorf("accounts service caller: set all or none of the service caller settings; missing %s", strings.Join(missing, ", "))
-	}
-
-	key, err := servicetoken.ParsePrivateKeyPEM([]byte(c.ClientKey))
-	if err != nil {
-		return nil, fmt.Errorf("accounts service caller: REEARTH_ACCOUNTSAPI_CLIENTKEY: %w", err)
-	}
-
+func NewServiceCaller(s Settings) (*ServiceCaller, error) {
 	// Following a redirect would resend the client assertion or the bearer
 	// token to wherever the response points.
 	noRedirect := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 	src, err := servicetoken.New(servicetoken.Config{
-		TokenURL:   c.TokenURL,
-		ClientID:   c.ClientID,
-		Audience:   c.Audience,
-		Key:        key,
+		TokenURL:   s.TokenURL,
+		ClientID:   s.ClientID,
+		Audience:   s.Audience,
+		Key:        s.Key,
 		HTTPClient: &http.Client{Timeout: tokenFetchTimeout, CheckRedirect: noRedirect},
 	})
 	if err != nil {
@@ -76,10 +61,10 @@ func NewServiceCaller(c config.AccountsAPIConfig) (*ServiceCaller, error) {
 			Source: src,
 			Base:   gqlclient.NewAccountsTransport(http.DefaultTransport, gqlclient.InternalServiceVisualizerAPI),
 		},
-		Timeout:       time.Duration(c.Timeout) * time.Second,
+		Timeout:       time.Duration(s.Timeout) * time.Second,
 		CheckRedirect: noRedirect,
 	}
-	gql := graphql.NewClient(strings.TrimRight(c.Host, "/")+"/api/graphql", httpClient)
+	gql := graphql.NewClient(strings.TrimRight(s.Host, "/")+"/api/graphql", httpClient)
 
 	return &ServiceCaller{
 		users:      gqluser.NewRepo(gql),

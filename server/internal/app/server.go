@@ -38,13 +38,17 @@ func runServer(ctx context.Context, conf *config.Config, otelServiceName otel.Ot
 }
 
 func newImportIdentity(conf config.AccountsAPIConfig) ImportIdentity {
-	sc, err := adpaccounts.NewServiceCaller(conf)
+	settings, err := conf.ServiceCaller()
 	if err != nil {
 		log.Fatalf("%v", err)
 	}
-	if sc == nil {
+	if settings == nil {
 		log.Infof("accounts service caller: off; project import reads users from the accounts database")
 		return nil
+	}
+	sc, err := adpaccounts.NewServiceCaller(adpaccounts.Settings(*settings))
+	if err != nil {
+		log.Fatalf("%v", err)
 	}
 	log.Infof("accounts service caller: on; project import reads users from the accounts API")
 	return sc
