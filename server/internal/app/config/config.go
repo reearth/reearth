@@ -3,6 +3,7 @@ package config
 import (
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -215,41 +216,45 @@ func ReadConfig(debug bool) (*Config, error) {
 }
 
 func (c *Config) Print() string {
-	s := pp.Sprint(c)
-	for _, secret := range c.secrets() {
-		if secret == "" {
-			continue
-		}
-		s = strings.ReplaceAll(s, secret, "***")
+	masked := *c
+	masked.DB_Users = slices.Clone(c.DB_Users)
+	if c.Marketplace.OAuth != nil {
+		oauth := *c.Marketplace.OAuth
+		masked.Marketplace.OAuth = &oauth
 	}
-	return s
+	for _, secret := range masked.secrets() {
+		if *secret != "" {
+			*secret = "***"
+		}
+	}
+	return pp.Sprint(&masked)
 }
 
 func (c *Config) UseMockAuth() bool {
 	return c.Dev && c.MockAuth
 }
 
-func (c *Config) secrets() []string {
-	s := []string{
-		c.DB,
-		c.Auth0.ClientSecret,
-		c.SignupSecret,
-		c.HealthCheck.Password,
-		c.Marketplace.Secret,
-		c.SMTP.Password,
-		c.SendGrid.API,
-		c.Visualizer.InternalApi.Token,
-		c.Visualizer.PublishedGateway.Token,
-		c.Visualizer.PublishedGateway.PreviousToken,
-		c.Visualizer.Policy.Checker.Token,
-		c.Visualizer.DomainChecker.Token,
-		c.Visualizer.CMS.Token,
+func (c *Config) secrets() []*string {
+	s := []*string{
+		&c.DB,
+		&c.Auth0.ClientSecret,
+		&c.SignupSecret,
+		&c.HealthCheck.Password,
+		&c.Marketplace.Secret,
+		&c.SMTP.Password,
+		&c.SendGrid.API,
+		&c.Visualizer.InternalApi.Token,
+		&c.Visualizer.PublishedGateway.Token,
+		&c.Visualizer.PublishedGateway.PreviousToken,
+		&c.Visualizer.Policy.Checker.Token,
+		&c.Visualizer.DomainChecker.Token,
+		&c.Visualizer.CMS.Token,
 	}
 	if c.Marketplace.OAuth != nil {
-		s = append(s, c.Marketplace.OAuth.ClientSecret)
+		s = append(s, &c.Marketplace.OAuth.ClientSecret)
 	}
-	for _, ac := range c.DB_Users {
-		s = append(s, ac.URI)
+	for i := range c.DB_Users {
+		s = append(s, &c.DB_Users[i].URI)
 	}
 	return s
 }

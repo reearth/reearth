@@ -100,13 +100,10 @@ func TestConfig_Print_MasksEverySecretField(t *testing.T) {
 	fillSecrets(reflect.ValueOf(c).Elem(), "", &sentinels)
 	require.NotEmpty(t, sentinels)
 
-	s := c.Print()
-	for _, sentinel := range sentinels {
-		assert.NotContains(t, s, sentinel)
-	}
+	assert.NotContains(t, c.Print(), "SENTINEL")
 }
 
-var secretFieldName = regexp.MustCompile(`(?i)(secret|token|password|^api$|^db$|^uri$)`)
+var secretFieldName = regexp.MustCompile(`(?i)(secret|token|password|key|credential|dsn|^api$|^db$|^uri$)`)
 
 func fillSecrets(v reflect.Value, path string, sentinels *[]string) {
 	switch v.Kind() {
@@ -129,8 +126,14 @@ func fillSecrets(v reflect.Value, path string, sentinels *[]string) {
 			}
 			fv := v.Field(i)
 			name := path + "." + f.Name
+			if fv.Kind() == reflect.Pointer && fv.Type().Elem().Kind() == reflect.String {
+				if fv.IsNil() {
+					fv.Set(reflect.New(fv.Type().Elem()))
+				}
+				fv = fv.Elem()
+			}
 			if fv.Kind() == reflect.String && secretFieldName.MatchString(f.Name) && !strings.HasSuffix(f.Name, "URL") {
-				sentinel := "SENTINEL" + strings.ReplaceAll(name, ".", "_") + "END"
+				sentinel := "SENTINEL\"\\\n" + name
 				fv.SetString(sentinel)
 				*sentinels = append(*sentinels, sentinel)
 				continue
