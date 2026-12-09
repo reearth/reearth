@@ -157,6 +157,8 @@ const TIMEOUT_MS = 15000;
 // Enough of the body to spot empty or corrupt data without downloading large
 // files twice (once here, once by the map).
 const SAMPLE_BYTES = 64 * 1024;
+// How far past the sample `enough` is checked, as each check rescans the text.
+const MAX_SAMPLE_BYTES = 1024 * 1024;
 
 // Tile templates are filled in, and WMS asks for its capabilities since the
 // bare endpoint may not answer.
@@ -177,8 +179,8 @@ const requestUrl = (url: string, format: UrlFormat): string => {
   return url;
 };
 
-// Reads the first SAMPLE_BYTES of the body, and past them until `enough` holds
-// for the text read so far.
+// Reads the first SAMPLE_BYTES of the body, and past them (up to
+// MAX_SAMPLE_BYTES) until `enough` holds for the text read so far.
 const readSample = async (
   res: Response,
   enough: (text: string) => boolean = () => true
@@ -187,7 +189,10 @@ const readSample = async (
   const decoder = new TextDecoder();
   let text = "";
   let size = 0;
-  while (reader && (size < SAMPLE_BYTES || !enough(text))) {
+  while (
+    reader &&
+    (size < SAMPLE_BYTES || (size < MAX_SAMPLE_BYTES && !enough(text)))
+  ) {
     const { done, value } = await reader.read();
     if (done) return { text, complete: true };
     size += value.length;
@@ -332,12 +337,14 @@ export const checkResponse = async (
     }
     // CZML is read until its first packet ends, so the document packet's
     // version can be checked even when the packet is larger than the sample.
+    // A body that breaks off is invalid rather than unreachable, which the
+    // asset creator would let through unchecked.
     const sample = await readSample(
       res,
       format === "czml"
         ? (text) => firstArrayObject(text) !== undefined
         : undefined
-    );
+    ).catch(() => ({ text: "", complete: false }));
     return looksValid(format, sample) ? undefined : { reason: "invalidData" };
   } catch {
     return { reason: "unreachable" };
