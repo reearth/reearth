@@ -230,7 +230,24 @@ func (c *Config) UseMockAuth() bool {
 }
 
 func (c *Config) secrets() []string {
-	s := []string{c.DB, c.Auth0.ClientSecret, c.Visualizer.PublishedGateway.Token, c.Visualizer.PublishedGateway.PreviousToken, c.Visualizer.CMS.Token}
+	s := []string{
+		c.DB,
+		c.Auth0.ClientSecret,
+		c.SignupSecret,
+		c.HealthCheck.Password,
+		c.Marketplace.Secret,
+		c.SMTP.Password,
+		c.SendGrid.API,
+		c.Visualizer.InternalApi.Token,
+		c.Visualizer.PublishedGateway.Token,
+		c.Visualizer.PublishedGateway.PreviousToken,
+		c.Visualizer.Policy.Checker.Token,
+		c.Visualizer.DomainChecker.Token,
+		c.Visualizer.CMS.Token,
+	}
+	if c.Marketplace.OAuth != nil {
+		s = append(s, c.Marketplace.OAuth.ClientSecret)
+	}
 	for _, ac := range c.DB_Users {
 		s = append(s, ac.URI)
 	}

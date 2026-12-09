@@ -1,9 +1,14 @@
 package config
 
 import (
+	"reflect"
+	"regexp"
+	"strings"
 	"testing"
 
+	"github.com/reearth/reearthx/appx"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestReadConfig(t *testing.T) {
@@ -87,4 +92,50 @@ func Test_AddHTTPScheme(t *testing.T) {
 	assert.Equal(t, "http://a", addHTTPScheme("a"))
 	assert.Equal(t, "http://a", addHTTPScheme("http://a"))
 	assert.Equal(t, "https://a", addHTTPScheme("https://a"))
+}
+
+func TestConfig_Print_MasksEverySecretField(t *testing.T) {
+	c := &Config{DB_Users: []appx.NamedURI{{}}}
+	var sentinels []string
+	fillSecrets(reflect.ValueOf(c).Elem(), "", &sentinels)
+	require.NotEmpty(t, sentinels)
+
+	s := c.Print()
+	for _, sentinel := range sentinels {
+		assert.NotContains(t, s, sentinel)
+	}
+}
+
+var secretFieldName = regexp.MustCompile(`(?i)(secret|token|password|^api$|^db$|^uri$)`)
+
+func fillSecrets(v reflect.Value, path string, sentinels *[]string) {
+	switch v.Kind() {
+	case reflect.Pointer:
+		if v.IsNil() && v.Type().Elem().Kind() == reflect.Struct {
+			v.Set(reflect.New(v.Type().Elem()))
+		}
+		if !v.IsNil() {
+			fillSecrets(v.Elem(), path, sentinels)
+		}
+	case reflect.Slice:
+		for i := 0; i < v.Len(); i++ {
+			fillSecrets(v.Index(i), path, sentinels)
+		}
+	case reflect.Struct:
+		for i := 0; i < v.NumField(); i++ {
+			f := v.Type().Field(i)
+			if !f.IsExported() {
+				continue
+			}
+			fv := v.Field(i)
+			name := path + "." + f.Name
+			if fv.Kind() == reflect.String && secretFieldName.MatchString(f.Name) && !strings.HasSuffix(f.Name, "URL") {
+				sentinel := "SENTINEL" + strings.ReplaceAll(name, ".", "_") + "END"
+				fv.SetString(sentinel)
+				*sentinels = append(*sentinels, sentinel)
+				continue
+			}
+			fillSecrets(fv, name, sentinels)
+		}
+	}
 }
