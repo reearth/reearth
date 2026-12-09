@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/reearth/reearthx/appx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -95,7 +94,7 @@ func Test_AddHTTPScheme(t *testing.T) {
 }
 
 func TestConfig_Print_MasksEverySecretField(t *testing.T) {
-	c := &Config{DB_Users: []appx.NamedURI{{}}}
+	c := &Config{}
 	var sentinels []string
 	fillSecrets(reflect.ValueOf(c).Elem(), "", &sentinels)
 	require.NotEmpty(t, sentinels)
@@ -115,6 +114,9 @@ func fillSecrets(v reflect.Value, path string, sentinels *[]string) {
 			fillSecrets(v.Elem(), path, sentinels)
 		}
 	case reflect.Slice:
+		if v.Len() == 0 && v.CanSet() {
+			v.Set(reflect.MakeSlice(v.Type(), 1, 1))
+		}
 		for i := 0; i < v.Len(); i++ {
 			fillSecrets(v.Index(i), path, sentinels)
 		}
@@ -132,9 +134,21 @@ func fillSecrets(v reflect.Value, path string, sentinels *[]string) {
 				}
 				fv = fv.Elem()
 			}
-			if fv.Kind() == reflect.String && secretFieldName.MatchString(f.Name) && !strings.HasSuffix(f.Name, "URL") {
+			if secretFieldName.MatchString(f.Name) && !strings.HasSuffix(f.Name, "URL") {
 				sentinel := "SENTINEL\"\\\n" + name
-				fv.SetString(sentinel)
+				switch {
+				case fv.Kind() == reflect.String:
+					fv.SetString(sentinel)
+				case fv.Kind() == reflect.Slice && fv.Type().Elem().Kind() == reflect.String:
+					fv.Set(reflect.ValueOf([]string{sentinel}).Convert(fv.Type()))
+				case fv.Kind() == reflect.Map && fv.Type().Elem().Kind() == reflect.String:
+					m := reflect.MakeMap(fv.Type())
+					m.SetMapIndex(reflect.ValueOf("k").Convert(fv.Type().Key()), reflect.ValueOf(sentinel).Convert(fv.Type().Elem()))
+					fv.Set(m)
+				default:
+					fillSecrets(fv, name, sentinels)
+					continue
+				}
 				*sentinels = append(*sentinels, sentinel)
 				continue
 			}
