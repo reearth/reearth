@@ -3,6 +3,7 @@ package config
 import (
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -105,6 +106,11 @@ type Config struct {
 type AccountsAPIConfig struct {
 	Host    string `default:"http://localhost:8090"`
 	Timeout int    `default:"30"`
+
+	Audience  string `pp:",omitempty"`
+	ClientID  string `pp:",omitempty"`
+	TokenURL  string `pp:",omitempty"`
+	ClientKey string `pp:",omitempty"`
 }
 
 type HealthCheckConfig struct {
@@ -221,6 +227,10 @@ func (c *Config) Print() string {
 			continue
 		}
 		s = strings.ReplaceAll(s, secret, "***")
+		// pp prints strings quoted, so a secret with a newline (a PEM key)
+		// appears only in its escaped form.
+		q := strconv.Quote(secret)
+		s = strings.ReplaceAll(s, q[1:len(q)-1], "***")
 	}
 	return s
 }
@@ -230,7 +240,7 @@ func (c *Config) UseMockAuth() bool {
 }
 
 func (c *Config) secrets() []string {
-	s := []string{c.DB, c.Auth0.ClientSecret, c.Visualizer.PublishedGateway.Token, c.Visualizer.PublishedGateway.PreviousToken, c.Visualizer.CMS.Token}
+	s := []string{c.DB, c.Auth0.ClientSecret, c.Visualizer.PublishedGateway.Token, c.Visualizer.PublishedGateway.PreviousToken, c.Visualizer.CMS.Token, c.AccountsAPI.ClientKey}
 	for _, ac := range c.DB_Users {
 		s = append(s, ac.URI)
 	}
