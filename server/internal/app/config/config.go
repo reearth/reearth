@@ -243,6 +243,7 @@ func (c *Config) secrets() []*string {
 		&c.Marketplace.Secret,
 		&c.SMTP.Password,
 		&c.SendGrid.API,
+		&c.Cloudflare.APIToken,
 		&c.Visualizer.InternalApi.Token,
 		&c.Visualizer.PublishedGateway.Token,
 		&c.Visualizer.PublishedGateway.PreviousToken,
