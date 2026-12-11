@@ -163,11 +163,6 @@ export const convertToLayerStyleValue = (
 
 export const generateStyleValue = (node: StyleNode) => {
   if (node.valueType === "value") {
-    // An emptied number field means "no value", so the renderer's default
-    // applies. `""` would bypass defaults (e.g. point size becomes 0).
-    if (node.field === "number" && (node.value ?? "") === "") {
-      return undefined;
-    }
     return node.value ?? "";
   }
   if (node.valueType === "expression") {

@@ -404,49 +404,6 @@ describe("generateStyleValue", () => {
       "https://help.reearth.io/"
     );
   });
-
-  it("should generate no value for an emptied number field", () => {
-    const node = {
-      id: "pointSize",
-      type: "marker",
-      title: "Point Size",
-      field: "number",
-      valueType: "value"
-    } as const;
-    expect(generateStyleValue({ ...node, value: undefined })).toBeUndefined();
-    expect(generateStyleValue({ ...node, value: "" })).toBeUndefined();
-    expect(generateStyleValue({ ...node, value: 0 })).toBe(0);
-  });
-
-  it("should keep an emptied non-number field as an empty string", () => {
-    expect(
-      generateStyleValue({
-        id: "label",
-        type: "marker",
-        title: "Label",
-        field: "text",
-        valueType: "value",
-        value: undefined
-      })
-    ).toBe("");
-  });
-
-  it("should drop an emptied number field when serialized", () => {
-    const value = convertToLayerStyleValue({
-      ...convertToStyleNodes(undefined),
-      marker: [
-        {
-          id: "pointSize",
-          type: "marker",
-          title: "Point Size",
-          field: "number",
-          valueType: "value",
-          value: undefined
-        }
-      ]
-    });
-    expect(JSON.parse(JSON.stringify(value))).toEqual({ marker: {} });
-  });
 });
 
 describe("generateConditions", () => {
